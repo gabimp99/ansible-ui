@@ -8,7 +8,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { awxAPI } from '../../../common/api/awx-utils';
 import { ProjectEnvironments } from './ProjectEnvironments';
 
-const environment = (id: number, name: string, scm_branch: string, canEdit: boolean) => ({
+const environment = (
+  id: number,
+  name: string,
+  scm_branch: string,
+  canEdit: boolean,
+  fields?: object
+) => ({
   id,
   type: 'project_environment',
   name,
@@ -19,6 +25,8 @@ const environment = (id: number, name: string, scm_branch: string, canEdit: bool
     project: { id: 7, name: 'Demo' },
     user_capabilities: { edit: canEdit, delete: canEdit },
   },
+  status: 'successful',
+  ...fields,
 });
 
 const server = setupServer(
@@ -63,6 +71,25 @@ describe('ProjectEnvironments', () => {
     renderPage();
     expect(await findRow('Production')).toHaveTextContent('v1.2');
     expect(await findRow('Staging')).toHaveTextContent('develop');
+  });
+
+  it('should show which branches could not be updated', async () => {
+    server.use(
+      http.get(awxAPI`/projects/7/environments/`, () =>
+        HttpResponse.json({
+          count: 3,
+          results: [
+            environment(1, 'Production', 'v1.2', true),
+            environment(2, 'Staging', 'develop', true, { status: 'failed' }),
+            environment(3, 'QA', 'qa', true, { status: 'never updated' }),
+          ],
+        })
+      )
+    );
+    renderPage();
+    expect(await findRow('Production')).toHaveTextContent('Success');
+    expect(await findRow('Staging')).toHaveTextContent('Failed');
+    expect(await findRow('QA')).toHaveTextContent('Never updated');
   });
 
   it('should delete an environment after confirmation', { timeout: 15000 }, async () => {

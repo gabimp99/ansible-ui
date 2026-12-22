@@ -156,6 +156,8 @@ export function mungePromptData(
 
     if (launchConfig.ask_scm_branch_on_launch) {
       result.scm_branch = prompt.scm_branch ?? '';
+    } else if (prompt.project_environment?.id) {
+      result.scm_branch = ''; // the environment could be locked, and then a saved branch is not valid
     }
 
     if (launchConfig.ask_forks_on_launch && prompt.forks !== undefined) {

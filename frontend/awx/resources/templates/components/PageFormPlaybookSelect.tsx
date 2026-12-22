@@ -12,6 +12,7 @@ import {
   useFormContext,
   useWatch,
 } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { awxAPI } from '../../../common/api/awx-utils';
 
 export type PageFormPlaybookSelectProps<
@@ -22,6 +23,8 @@ export type PageFormPlaybookSelectProps<
   name: TFieldName;
   label: string;
   watch: TFieldName;
+  /** Lists the playbooks of the branch of this environment, instead of the default branch. */
+  environmentId?: number | null;
   labelHelp?: string | string[] | ReactNode;
   labelHelpTitle?: string;
   additionalControls?: ReactElement;
@@ -40,6 +43,7 @@ export function PageFormPlaybookSelect<
 >(props: PageFormPlaybookSelectProps<TFieldValues, TFieldName>) {
   const {
     watch,
+    environmentId,
     additionalControls,
     id,
     isRequired = true,
@@ -56,9 +60,16 @@ export function PageFormPlaybookSelect<
 
   const { control, setValue } = useFormContext<TFieldValues>();
   const projectId: number = useWatch<TFieldValues, TFieldName>({ name: watch });
-  const { data: playbooks, error } = useGet<Array<string>>(
+  const { t } = useTranslation();
+  const { data: projectPlaybooks, error } = useGet<Array<string>>(
     projectId ? awxAPI`/projects/${projectId.toString()}/playbooks/` : undefined
   );
+  const { data: environmentPlaybooks } = useGet<Array<string>>(
+    environmentId ? awxAPI`/project_environments/${environmentId.toString()}/playbooks/` : undefined
+  );
+  // It is empty if the branch of the environment was not updated yet
+  const hasEnvironmentPlaybooks = Boolean(environmentId && environmentPlaybooks?.length);
+  const playbooks = hasEnvironmentPlaybooks ? environmentPlaybooks : projectPlaybooks;
 
   // Track previous project ID to detect changes
   const previousProjectId = useRef<number | undefined>(undefined);
@@ -130,12 +141,17 @@ export function PageFormPlaybookSelect<
             label={label}
             labelHelp={labelHelp}
             labelHelpTitle={labelHelpTitle}
+            helperText={
+              value && hasEnvironmentPlaybooks && !environmentPlaybooks?.includes(value)
+                ? t('This playbook is not in the branch of the project environment.')
+                : undefined
+            }
             helperTextInvalid={error?.message}
             isRequired={isRequired}
             additionalControls={additionalControls}
           >
             <TypeaheadSelect
-              key={`playbook-select-${projectId}-${value || 'none'}`}
+              key={`playbook-select-${projectId}-${hasEnvironmentPlaybooks ? environmentId : ''}-${value || 'none'}`}
               isCreatable={isCreatable}
               isDisabled={options.length <= 0}
               id="playbook-typeahead-select"

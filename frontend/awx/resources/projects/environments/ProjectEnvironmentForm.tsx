@@ -7,6 +7,7 @@ import {
   usePageNavigate,
 } from '@ansible/ansible-ui-framework';
 import { PageFormSection } from '@ansible/ansible-ui-framework/PageForm/Utils/PageFormSection';
+import { PageFormCheckbox } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormCheckbox';
 import { PageFormTextArea } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormTextArea';
 import { PageFormTextInput } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormTextInput';
 import { PageFormSubmitHandler } from '@ansible/ansible-ui-framework/PageForm/PageForm';
@@ -15,6 +16,7 @@ import { usePatchRequest } from '@ansible/common-ui/crud/usePatchRequest';
 import { usePostRequest } from '@ansible/common-ui/crud/usePostRequest';
 import { Alert } from '@patternfly/react-core';
 import { useRef } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { PageFormCredentialSelect } from '../../../access/credentials/components/PageFormCredentialSelect';
@@ -31,7 +33,7 @@ const acceptableCredentialKinds = ['ssh', 'vault', 'cloud', 'net', 'kubernetes']
 
 type ProjectEnvironmentFields = Pick<
   ProjectEnvironment,
-  'name' | 'description' | 'scm_branch' | 'inventory' | 'extra_vars'
+  'name' | 'description' | 'scm_branch' | 'inventory' | 'extra_vars' | 'locked'
 > & { credentials: { id: number; name: string }[] };
 type ProjectEnvironmentPayload = Omit<ProjectEnvironmentFields, 'credentials'> &
   Pick<ProjectEnvironment, 'missing_resources'>;
@@ -91,6 +93,7 @@ export function CreateProjectEnvironment() {
           inventory: null,
           credentials: [],
           extra_vars: '',
+          locked: false,
         }}
         optionsUrl={awxAPI`/project_environments/`}
       >
@@ -148,6 +151,7 @@ export function EditProjectEnvironment() {
           inventory: environment.inventory,
           credentials: environment.summary_fields.credentials ?? [],
           extra_vars: environment.extra_vars,
+          locked: environment.locked,
         }}
         optionsUrl={awxAPI`/project_environments/`}
       >
@@ -160,6 +164,21 @@ export function EditProjectEnvironment() {
             >
               {t(
                 'Jobs can not use this environment until you review the fields below and save it. If they are empty, jobs use the inventory and credentials of the job template.'
+              )}
+            </Alert>
+          </PageFormSection>
+        )}
+        {environment.status === 'failed' && (
+          <PageFormSection singleColumn>
+            <Alert
+              variant="danger"
+              isInline
+              title={t('The last update of {{scmBranch}} failed.', {
+                scmBranch: environment.scm_branch,
+              })}
+            >
+              {t(
+                'Check that it exists in the repository. Save the environment to try again. Other environments of the project are not affected.'
               )}
             </Alert>
           </PageFormSection>
@@ -197,6 +216,7 @@ function useUpdateCredentials() {
 
 function ProjectEnvironmentInputs() {
   const { t } = useTranslation();
+  const isLocked = useWatch<ProjectEnvironmentFields, 'locked'>({ name: 'locked' });
   return (
     <>
       <PageFormTextInput<ProjectEnvironmentFields>
@@ -222,6 +242,7 @@ function ProjectEnvironmentInputs() {
       />
       <PageFormInventorySelect<ProjectEnvironmentFields>
         name="inventory"
+        isRequired={isLocked}
         labelHelp={t(
           'Inventory to use instead of the one of the job template. If nothing is selected, the one of the job template is used.'
         )}
@@ -238,6 +259,14 @@ function ProjectEnvironmentInputs() {
         queryParams={{ credential_type__kind__in: acceptableCredentialKinds.join(',') }}
       />
       <PageFormSection singleColumn>
+        <PageFormCheckbox<ProjectEnvironmentFields>
+          name="locked"
+          label={t('Lock the inventory and the branch')}
+          labelHelpTitle={t('Lock the inventory and the branch')}
+          labelHelp={t(
+            'Jobs in this environment always use its inventory and its branch. Launches, schedules and workflows can not provide others, so each version of the code only runs on the machines it is meant for.'
+          )}
+        />
         <PageFormDataEditor<ProjectEnvironmentFields>
           name="extra_vars"
           label={t('Variables')}

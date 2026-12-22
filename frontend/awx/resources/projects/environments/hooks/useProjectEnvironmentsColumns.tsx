@@ -1,4 +1,4 @@
-import { ITableColumn, useGetPageUrl } from '@ansible/ansible-ui-framework';
+import { ITableColumn, TextCell, useGetPageUrl } from '@ansible/ansible-ui-framework';
 import {
   useCreatedColumn,
   useDescriptionColumn,
@@ -6,7 +6,9 @@ import {
   useModifiedColumn,
   useNameColumn,
 } from '@ansible/common-ui/columns';
+import { StatusCell } from '@ansible/common-ui/Status';
 import { Label } from '@patternfly/react-core';
+import { LockIcon } from '@patternfly/react-icons';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
@@ -40,13 +42,15 @@ export function useProjectEnvironmentsColumns(options?: {
       idColumn,
       nameColumn,
       {
-        id: 'missing-resources',
+        id: 'status',
         header: t('Status'),
         cell: (environment) =>
           environment.missing_resources ? (
             <Label status="danger">{t('Missing resources')}</Label>
-          ) : null,
-        value: (environment) => (environment.missing_resources ? true : undefined),
+          ) : (
+            <StatusCell status={environment.status?.replace(' ', '-')} />
+          ),
+        sort: disableSort ? undefined : 'status',
       },
       descriptionColumn,
       {
@@ -59,7 +63,12 @@ export function useProjectEnvironmentsColumns(options?: {
       {
         id: 'inventory',
         header: t('Inventory'),
-        type: 'text',
+        cell: (environment) => (
+          <TextCell
+            text={environment.summary_fields?.inventory?.name}
+            icon={environment.locked ? <LockIcon title={t('Locked')} /> : undefined}
+          />
+        ),
         value: (environment) => environment.summary_fields?.inventory?.name,
         sort: disableSort ? undefined : 'inventory__name',
       },

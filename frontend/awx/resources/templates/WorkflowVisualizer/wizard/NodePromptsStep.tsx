@@ -63,6 +63,12 @@ export function NodePromptsStep({
     return null;
   }
 
+  // The API does not ask for them if the environment is locked
+  const isLocked =
+    isEnvironmentUsed &&
+    ((template.ask_inventory_on_launch && !config.ask_inventory_on_launch) ||
+      (template.ask_scm_branch_on_launch && !config.ask_scm_branch_on_launch));
+
   return (
     <PromptsGrid isVertical singleColumn>
       {config.ask_project_environment_on_launch && projectId ? (
@@ -90,6 +96,21 @@ export function NodePromptsStep({
           )}
         </>
       ) : null}
+      {isLocked && (
+        <Alert
+          variant="info"
+          isInline
+          title={
+            config.defaults?.inventory?.name
+              ? t('This environment is locked and always runs on {{inventoryName}}.', {
+                  inventoryName: config.defaults.inventory.name,
+                })
+              : t('This environment is locked.')
+          }
+        >
+          {t('Its inventory and branch can not be changed here.')}
+        </Alert>
+      )}
       <ConditionalField isHidden={!config.ask_inventory_on_launch}>
         <PageFormInventorySelect<WizardFormValues> name="prompt.inventory.id" isRequired />
       </ConditionalField>

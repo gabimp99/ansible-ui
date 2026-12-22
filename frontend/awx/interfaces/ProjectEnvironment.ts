@@ -17,12 +17,17 @@ export interface ProjectEnvironment {
   extra_vars: string;
   /** Its inventory or a credential was deleted. It can not be used until it is saved again. */
   missing_resources: boolean;
+  /** Jobs always use its inventory and branch, others can not be provided on launch. */
+  locked: boolean;
+  /** Result of the last update of its branch, which is how its playbooks are known. */
+  status: 'never updated' | 'pending' | 'successful' | 'failed';
   created: string;
   modified: string;
   related: {
     project: string;
     inventory?: string;
     credentials: string;
+    playbooks: string;
     activity_stream: string;
   };
   summary_fields: {

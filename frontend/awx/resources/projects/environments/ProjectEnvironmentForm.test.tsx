@@ -47,6 +47,8 @@ const server = setupServer(
       inventory: 8,
       extra_vars: 'replicas: 5',
       missing_resources: true,
+      locked: true,
+      status: 'failed',
       summary_fields: {
         project: { id: 7, name: 'Demo' },
         inventory: { id: 8, name: 'Production servers' },
@@ -87,7 +89,12 @@ const renderEdit = () =>
     <EditProjectEnvironment />
   );
 
-const emptyResources = { inventory: null, extra_vars: '', missing_resources: false };
+const emptyResources = {
+  inventory: null,
+  extra_vars: '',
+  locked: false,
+  missing_resources: false,
+};
 const branchInput = { name: /Source control branch/ };
 
 describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
@@ -138,6 +145,30 @@ describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
     await waitFor(() => expect(onPost).toHaveBeenCalledTimes(1));
   });
 
+  it('should require an inventory to lock the environment', async () => {
+    const onPost = vi.fn();
+    server.use(
+      http.post(awxAPI`/projects/7/environments/`, () => {
+        onPost();
+        return HttpResponse.json({ id: 3 }, { status: 201 });
+      })
+    );
+    const user = userEvent.setup();
+    renderCreate();
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Staging');
+    await user.type(screen.getByRole('textbox', branchInput), 'develop');
+    const lock = screen.getByRole('checkbox', { name: /Lock the inventory/ });
+    await user.click(lock);
+    const submit = screen.getByRole('button', { name: 'Create environment' });
+    await user.click(submit);
+    expect(screen.getByText('Inventory').closest('.pf-v6-c-form__group')).toHaveTextContent('*');
+    expect(onPost).not.toHaveBeenCalled();
+
+    await user.click(lock);
+    await user.click(submit);
+    await waitFor(() => expect(onPost).toHaveBeenCalledTimes(1));
+  });
+
   it('should show the errors of the API', async () => {
     server.use(
       http.post(awxAPI`/projects/7/environments/`, () =>
@@ -170,6 +201,7 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
     renderEdit();
     const branch = await screen.findByRole('textbox', branchInput);
     expect(branch).toHaveValue('v1.2');
+    expect(screen.getByText('The last update of v1.2 failed.')).toBeVisible();
     await user.clear(branch);
     await user.type(branch, 'v1.3');
     await user.click(screen.getByRole('button', { name: 'Save environment' }));
@@ -181,6 +213,7 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
       scm_branch: 'v1.3',
       inventory: 8,
       extra_vars: 'replicas: 5',
+      locked: true,
       missing_resources: false,
     });
   });

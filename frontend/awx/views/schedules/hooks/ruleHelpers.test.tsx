@@ -143,6 +143,25 @@ describe('mungePromptData', () => {
     });
   });
 
+  it('should remove the saved branch and inventory after selecting a locked environment', () => {
+    const launchConfig = {
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: false,
+      ask_inventory_on_launch: false,
+      defaults: { inventory: { id: 8, name: 'prod' } },
+    } as LaunchConfiguration;
+    const prompt = {
+      project_environment: { id: 4 },
+      scm_branch: 'fix',
+      inventory: { id: 8 },
+    } as PromptFormValues;
+    expect(mungePromptData(prompt, launchConfig)).toEqual({
+      project_environment: 4,
+      scm_branch: '',
+      inventory: null,
+    });
+  });
+
   it('should not include fields when launchConfig flags are false', () => {
     const prompt = {
       limit: 'web',

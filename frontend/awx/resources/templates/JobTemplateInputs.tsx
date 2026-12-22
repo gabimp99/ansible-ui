@@ -43,6 +43,22 @@ const acceptableCredentialKinds = [
   'cryptography',
 ];
 
+function getEnvironmentHelperText(
+  environment: ProjectEnvironment | undefined,
+  t: (text: string) => string
+): string | undefined {
+  switch (environment?.status) {
+    case 'failed':
+      return t('The last update of its branch failed, so it can not be selected.');
+    case 'pending':
+    case 'never updated':
+      return t('Its branch is not updated yet, so it can not be selected until then.');
+  }
+  return environment?.locked
+    ? t('This environment is locked, so its inventory and branch are always used.')
+    : undefined;
+}
+
 export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateForm }>) {
   const { jobtemplate } = props;
   const { t } = useTranslation();
@@ -153,6 +169,7 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
       <PageFormProjectSelect<JobTemplateForm> name="project" isRequired />
       <PageFormPlaybookSelect
         watch="project"
+        environmentId={projectEnvironment}
         name="playbook"
         id="playbook"
         label={t('Playbook')}
@@ -166,6 +183,7 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
         <PageFormProjectEnvironmentSelect<JobTemplateForm>
           name="project_environment"
           projectId={projectId}
+          helperText={getEnvironmentHelperText(environmentDetails, t)}
           additionalControls={
             <PageFormCheckbox
               label={t('Prompt on launch')}

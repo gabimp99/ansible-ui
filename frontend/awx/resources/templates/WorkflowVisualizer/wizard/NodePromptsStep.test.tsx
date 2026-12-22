@@ -120,6 +120,27 @@ function TestWrapper({
 }
 
 describe('NodePromptsStep', () => {
+  it.each([true, false])('should explain why a locked environment asks for less: %s', (locked) => {
+    render(
+      <TestWrapper
+        defaultValues={{
+          resource: { ...baseTemplate, project: 5, ask_inventory_on_launch: true } as JobTemplate,
+          launch_config: createLaunchConfig({
+            ask_project_environment_on_launch: true,
+            ask_inventory_on_launch: !locked,
+            defaults: {
+              project_environment: { id: 2, name: 'Production', scm_branch: 'v1' },
+              inventory: { id: 8, name: 'Production servers' },
+            } as unknown as LaunchConfiguration['defaults'],
+          }),
+        }}
+      />
+    );
+    const alert = screen.queryByText(/locked and always runs on Production servers/);
+    expect(alert !== null).toBe(locked);
+    expect(screen.queryByTestId('mock-inventory-select') !== null).toBe(!locked);
+  });
+
   it('should return null when launch_config is missing', () => {
     const { container } = render(
       <TestWrapper
