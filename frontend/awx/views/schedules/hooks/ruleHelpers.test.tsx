@@ -119,21 +119,27 @@ describe('mungePromptData', () => {
     expect(result).toHaveProperty('scm_branch', '');
   });
 
-  it('should send the environment instead of the branch when an environment is selected', () => {
+  it('should send the environment, and as overrides only what is different from it', () => {
     const launchConfig = {
       ask_project_environment_on_launch: true,
       ask_scm_branch_on_launch: true,
+      defaults: { inventory: { id: 8, name: 'prod' } },
     } as LaunchConfiguration;
     const munge = (prompt: Partial<PromptFormValues>) =>
       mungePromptData(prompt as PromptFormValues, launchConfig);
 
-    expect(munge({ project_environment: { id: 4 }, scm_branch: 'main' })).toEqual({
+    const project_environment = { id: 4 };
+    expect(munge({ project_environment, scm_branch: 'fix', inventory: { id: 8 } })).toEqual({
       project_environment: 4,
-      scm_branch: '',
+      scm_branch: 'fix',
+      inventory: null,
     });
-    expect(munge({ project_environment: { id: null }, scm_branch: 'main' })).toEqual({
+    expect(munge({ project_environment, inventory: { id: 9 } }).inventory).toBe(9);
+    // Without an environment the inventory is always saved
+    expect(munge({ project_environment: { id: null }, inventory: { id: 8 } })).toEqual({
       project_environment: null,
-      scm_branch: 'main',
+      scm_branch: '',
+      inventory: 8,
     });
   });
 

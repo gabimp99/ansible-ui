@@ -1,26 +1,40 @@
 import {
   LoadingPage,
+  PageFormDataEditor,
   PageHeader,
   PageLayout,
   useGetPageUrl,
   usePageNavigate,
 } from '@ansible/ansible-ui-framework';
+import { PageFormSection } from '@ansible/ansible-ui-framework/PageForm/Utils/PageFormSection';
 import { PageFormTextArea } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormTextArea';
 import { PageFormTextInput } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormTextInput';
 import { PageFormSubmitHandler } from '@ansible/ansible-ui-framework/PageForm/PageForm';
 import { useGet } from '@ansible/common-ui/crud/useGet';
 import { usePatchRequest } from '@ansible/common-ui/crud/usePatchRequest';
 import { usePostRequest } from '@ansible/common-ui/crud/usePostRequest';
+import { Alert } from '@patternfly/react-core';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
+import { PageFormCredentialSelect } from '../../../access/credentials/components/PageFormCredentialSelect';
 import { AwxError } from '../../../common/AwxError';
 import { AwxPageForm } from '../../../common/AwxPageForm';
 import { awxAPI } from '../../../common/api/awx-utils';
+import { getAddedAndRemoved } from '../../../common/util/getAddedAndRemoved';
 import { Project } from '../../../interfaces/Project';
 import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../main/AwxRoutes';
+import { PageFormInventorySelect } from '../../inventories/components/PageFormInventorySelect';
 
-type ProjectEnvironmentFields = Pick<ProjectEnvironment, 'name' | 'description' | 'scm_branch'>;
+const acceptableCredentialKinds = ['ssh', 'vault', 'cloud', 'net', 'kubernetes'];
+
+type ProjectEnvironmentFields = Pick<
+  ProjectEnvironment,
+  'name' | 'description' | 'scm_branch' | 'inventory' | 'extra_vars'
+> & { credentials: { id: number; name: string }[] };
+type ProjectEnvironmentPayload = Omit<ProjectEnvironmentFields, 'credentials'> &
+  Pick<ProjectEnvironment, 'missing_resources'>;
 
 function useProjectEnvironmentBreadcrumbs(projectId: string, projectName: string, title: string) {
   const { t } = useTranslation();
@@ -39,13 +53,24 @@ export function CreateProjectEnvironment() {
   const pageNavigate = usePageNavigate();
   const { id = '' } = useParams<{ id: string }>();
   const { data: project, error, refresh } = useGet<Project>(awxAPI`/projects/${id}/`);
-  const postRequest = usePostRequest<ProjectEnvironmentFields, ProjectEnvironment>();
+  const postRequest = usePostRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
+  const patchRequest = usePatchRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
+  const updateCredentials = useUpdateCredentials();
+  const createdId = useRef<string>(undefined);
   const title = t('Create environment');
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(id, project?.name ?? '', title);
   const goToList = () => pageNavigate(AwxRoute.ProjectEnvironments, { params: { id } });
 
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
-    await postRequest(awxAPI`/projects/${id}/environments/`, values);
+    const { credentials, ...fields } = getPayload(values);
+    // If the credentials fail, the environment already exists the next time that it is submitted
+    if (createdId.current) {
+      await patchRequest(awxAPI`/project_environments/${createdId.current}/`, fields);
+    } else {
+      const environment = await postRequest(awxAPI`/projects/${id}/environments/`, fields);
+      createdId.current = environment.id.toString();
+    }
+    await updateCredentials(createdId.current, [], credentials);
     goToList();
   };
 
@@ -59,7 +84,14 @@ export function CreateProjectEnvironment() {
         submitText={title}
         onSubmit={onSubmit}
         onCancel={goToList}
-        defaultValue={{ name: '', description: '', scm_branch: '' }}
+        defaultValue={{
+          name: '',
+          description: '',
+          scm_branch: '',
+          inventory: null,
+          credentials: [],
+          extra_vars: '',
+        }}
         optionsUrl={awxAPI`/project_environments/`}
       >
         <ProjectEnvironmentInputs />
@@ -77,7 +109,8 @@ export function EditProjectEnvironment() {
     error,
     refresh,
   } = useGet<ProjectEnvironment>(awxAPI`/project_environments/${environment_id}/`);
-  const patchRequest = usePatchRequest<ProjectEnvironmentFields, ProjectEnvironment>();
+  const patchRequest = usePatchRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
+  const updateCredentials = useUpdateCredentials();
   const title = t('Edit {{environmentName}}', { environmentName: environment?.name ?? '' });
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(
     id,
@@ -87,7 +120,14 @@ export function EditProjectEnvironment() {
   const goToList = () => pageNavigate(AwxRoute.ProjectEnvironments, { params: { id } });
 
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
-    await patchRequest(awxAPI`/project_environments/${environment_id}/`, values);
+    const { credentials, ...fields } = getPayload(values);
+    // Goes first, because saving the rest makes an environment with missing resources usable again
+    await updateCredentials(
+      environment_id,
+      environment?.summary_fields?.credentials ?? [],
+      credentials
+    );
+    await patchRequest(awxAPI`/project_environments/${environment_id}/`, fields);
     goToList();
   };
 
@@ -105,13 +145,54 @@ export function EditProjectEnvironment() {
           name: environment.name,
           description: environment.description,
           scm_branch: environment.scm_branch,
+          inventory: environment.inventory,
+          credentials: environment.summary_fields.credentials ?? [],
+          extra_vars: environment.extra_vars,
         }}
         optionsUrl={awxAPI`/project_environments/`}
       >
+        {environment.missing_resources && (
+          <PageFormSection singleColumn>
+            <Alert
+              variant="warning"
+              isInline
+              title={t('The inventory or a credential of this environment was deleted.')}
+            >
+              {t(
+                'Jobs can not use this environment until you review the fields below and save it. If they are empty, jobs use the inventory and credentials of the job template.'
+              )}
+            </Alert>
+          </PageFormSection>
+        )}
         <ProjectEnvironmentInputs />
       </AwxPageForm>
     </PageLayout>
   );
+}
+
+function getPayload(values: ProjectEnvironmentFields) {
+  return {
+    ...values,
+    inventory: values.inventory || null,
+    credentials: values.credentials ?? [],
+    missing_resources: false,
+  };
+}
+
+/** Attaches and detaches the credentials that changed. */
+function useUpdateCredentials() {
+  const postRequest = usePostRequest<{ id: number; disassociate?: boolean }>();
+  return async (
+    environmentId: string,
+    oldCredentials: { id: number }[],
+    newCredentials: { id: number }[]
+  ) => {
+    const url = awxAPI`/project_environments/${environmentId}/credentials/`;
+    const { added, removed } = getAddedAndRemoved(oldCredentials, newCredentials);
+    // Only one of each type is allowed, so the old ones have to be removed first
+    await Promise.all(removed.map(({ id }) => postRequest(url, { id, disassociate: true })));
+    await Promise.all(added.map(({ id }) => postRequest(url, { id })));
+  };
 }
 
 function ProjectEnvironmentInputs() {
@@ -139,6 +220,34 @@ function ProjectEnvironmentInputs() {
         label={t('Description')}
         placeholder={t('Enter description')}
       />
+      <PageFormInventorySelect<ProjectEnvironmentFields>
+        name="inventory"
+        labelHelp={t(
+          'Inventory to use instead of the one of the job template. If nothing is selected, the one of the job template is used.'
+        )}
+      />
+      <PageFormCredentialSelect<ProjectEnvironmentFields>
+        name="credentials"
+        label={t('Credentials')}
+        placeholder={t('Select credentials')}
+        labelHelp={t(
+          'They replace the credentials of the job template of the same type. The other credentials of the job template are still used. Credentials that prompt for a password on launch are not allowed.'
+        )}
+        isMultiple
+        preventCredentialsThatNeedPasswordsOnLaunch
+        queryParams={{ credential_type__kind__in: acceptableCredentialKinds.join(',') }}
+      />
+      <PageFormSection singleColumn>
+        <PageFormDataEditor<ProjectEnvironmentFields>
+          name="extra_vars"
+          label={t('Variables')}
+          labelHelpTitle={t('Variables')}
+          labelHelp={t(
+            'Added to the variables of the job template. If both have the same variable, the one of the environment is used.'
+          )}
+          format="yaml"
+        />
+      </PageFormSection>
     </>
   );
 }

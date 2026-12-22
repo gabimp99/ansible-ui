@@ -7,6 +7,7 @@ import {
 } from '@ansible/ansible-ui-framework';
 import { PageFormCreatableSelect } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormCreatableSelect';
 import { yamlToJson } from '@ansible/ansible-ui-framework/utils/codeEditorUtils';
+import { Alert, Spinner } from '@patternfly/react-core';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
@@ -19,6 +20,7 @@ import { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration'
 import { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
 import { PageFormInventorySelect } from '../../../inventories/components/PageFormInventorySelect';
 import { PageFormProjectEnvironmentSelect } from '../../../projects/environments/components/PageFormProjectEnvironmentSelect';
+import { useProjectEnvironmentDefaults } from '../../../projects/environments/hooks/useProjectEnvironmentDefaults';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { ConditionalField } from '../../TemplatePage/steps/ConditionalField';
 import { PromptFormValues, WizardFormValues } from '../types';
@@ -52,8 +54,10 @@ export function NodePromptsStep({
   });
   const organizationId = template?.organization ?? null;
   const projectId = template && 'project' in template ? template.project : undefined;
-  const isEnvironmentSelected =
-    Boolean(config?.ask_project_environment_on_launch) && Boolean(projectEnvironmentId);
+  const isEnvironmentUsed = Boolean(
+    projectEnvironmentId || config?.defaults?.project_environment?.id
+  );
+  const environmentStatus = useProjectEnvironmentDefaults(template, projectEnvironmentId);
 
   if (!config || !template) {
     return null;
@@ -61,6 +65,31 @@ export function NodePromptsStep({
 
   return (
     <PromptsGrid isVertical singleColumn>
+      {config.ask_project_environment_on_launch && projectId ? (
+        <>
+          <PageFormProjectEnvironmentSelect<WizardFormValues>
+            name="prompt.project_environment.id"
+            projectId={projectId}
+            helperText={
+              config.defaults?.project_environment?.id && !projectEnvironmentId
+                ? t('If nothing is selected, the default environment of the template is used.')
+                : t('Selecting another environment resets the fields that depend on it.')
+            }
+          />
+          {environmentStatus === 'loading' && (
+            <Spinner size="md" aria-label={t('Loading the values of the environment')} />
+          )}
+          {environmentStatus === 'error' && (
+            <Alert
+              variant="danger"
+              isInline
+              title={t(
+                'The values of the environment could not be loaded. Clear the selection to try again.'
+              )}
+            />
+          )}
+        </>
+      ) : null}
       <ConditionalField isHidden={!config.ask_inventory_on_launch}>
         <PageFormInventorySelect<WizardFormValues> name="prompt.inventory.id" isRequired />
       </ConditionalField>
@@ -103,17 +132,6 @@ export function NodePromptsStep({
           placeholderText={t('Select job type')}
         />
       </ConditionalField>
-      {config.ask_project_environment_on_launch && projectId ? (
-        <PageFormProjectEnvironmentSelect<WizardFormValues>
-          name="prompt.project_environment.id"
-          projectId={projectId}
-          helperText={
-            config.defaults?.project_environment?.id && !projectEnvironmentId
-              ? t('If nothing is selected, the default environment of the template is used.')
-              : undefined
-          }
-        />
-      ) : null}
       <ConditionalField isHidden={!config.ask_scm_branch_on_launch}>
         <PageFormTextInput<WizardFormValues>
           name="prompt.scm_branch"
@@ -123,9 +141,10 @@ export function NodePromptsStep({
             'Branch to use in job run. Project default used if blank. Only allowed if project allow_override field is set to true.'
           )}
           label={t('Source control branch')}
-          isDisabled={isEnvironmentSelected}
           helperText={
-            isEnvironmentSelected ? t('The branch of the project environment is used.') : undefined
+            isEnvironmentUsed
+              ? t('If blank, the branch of the project environment is used.')
+              : undefined
           }
         />
       </ConditionalField>

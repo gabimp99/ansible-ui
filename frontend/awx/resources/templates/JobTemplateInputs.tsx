@@ -10,6 +10,7 @@ import { PageFormSwitch } from '@ansible/ansible-ui-framework/PageForm/Inputs/Pa
 import { PageFormTextInput } from '@ansible/ansible-ui-framework/PageForm/Inputs/PageFormTextInput';
 import { PageFormSection } from '@ansible/ansible-ui-framework/PageForm/Utils/PageFormSection';
 import { requestGet } from '@ansible/common-ui/crud/Data';
+import { useGetItem } from '@ansible/common-ui/crud/useGet';
 import { FormSection } from '@patternfly/react-core';
 import { useEffect, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
@@ -20,6 +21,7 @@ import { PageFormInstanceGroupSelect } from '../../administration/instance-group
 import { PageFormLabelSelect } from '../../common/PageFormLabelSelect';
 import { awxAPI } from '../../common/api/awx-utils';
 import { JobTemplateForm } from '../../interfaces/JobTemplateForm';
+import { ProjectEnvironment } from '../../interfaces/ProjectEnvironment';
 import { Project } from '../../interfaces/Project';
 import { PageFormInventorySelect } from '../inventories/components/PageFormInventorySelect';
 import { PageFormProjectSelect } from '../projects/components/PageFormProjectSelect';
@@ -62,6 +64,13 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
   const isInventoryPrompted = useWatch<JobTemplateForm, 'ask_inventory_on_launch'>({
     name: 'ask_inventory_on_launch',
   });
+  const isEnvironmentPrompted = useWatch<JobTemplateForm, 'ask_project_environment_on_launch'>({
+    name: 'ask_project_environment_on_launch',
+  });
+  const { data: environmentDetails } = useGetItem<ProjectEnvironment>(
+    awxAPI`/project_environments/`,
+    projectEnvironment ?? undefined
+  );
   const askJobTypeOnLaunch = useWatch<JobTemplateForm, 'ask_job_type_on_launch'>({
     name: 'ask_job_type_on_launch',
   });
@@ -130,7 +139,16 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
           <PageFormCheckbox label={t('Prompt on launch')} name="ask_inventory_on_launch" />
         }
         name="inventory"
-        isRequired={!isInventoryPrompted}
+        isRequired={
+          !isInventoryPrompted && !isEnvironmentPrompted && !environmentDetails?.inventory
+        }
+        helperText={
+          environmentDetails?.summary_fields?.inventory
+            ? t('The project environment replaces it with {{inventoryName}}.', {
+                inventoryName: environmentDetails.summary_fields.inventory.name,
+              })
+            : undefined
+        }
       />
       <PageFormProjectSelect<JobTemplateForm> name="project" isRequired />
       <PageFormPlaybookSelect

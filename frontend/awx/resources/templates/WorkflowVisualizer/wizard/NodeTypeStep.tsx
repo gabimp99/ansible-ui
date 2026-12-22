@@ -33,7 +33,12 @@ import { ActionsResponse, OptionsResponse } from '../../../../interfaces/Options
 import type { SystemJobTemplate } from '../../../../interfaces/SystemJobTemplate';
 import { PageFormInventorySourceSelect } from '../../../inventories/components/PageFormInventorySourceSelect';
 import { PageFormProjectSelect } from '../../../projects/components/PageFormProjectSelect';
-import { getInitialProjectEnvironment } from '../../../projects/environments/projectEnvironmentUtils';
+import {
+  getInitialExtraVars,
+  getInitialProjectEnvironment,
+  getInitialScmBranch,
+  getSavedLaunchConfig,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { PageFormJobTemplateSelect } from '../../components/PageFormJobTemplateSelect';
 import { RESOURCE_TYPE } from '../constants';
@@ -58,7 +63,14 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
 
   const { defaultValues } = formState;
 
-  const { setWizardData, setStepData } = usePageWizard<WizardFormValues>();
+  const { setWizardData, setStepData, stepData } = usePageWizard<WizardFormValues>();
+
+  // The default values of the prompts depend on the environment that is already selected
+  const promptedEnvironmentId = stepData?.nodePromptsStep?.prompt?.project_environment?.id;
+  const promptedEnvironmentIdRef = useRef(promptedEnvironmentId);
+  useEffect(() => {
+    promptedEnvironmentIdRef.current = promptedEnvironmentId;
+  }, [promptedEnvironmentId]);
 
   // Tracks the last resourceId the effect actually processed, so we can distinguish
   // "initial load of the existing node's template" (no change needed) from
@@ -118,13 +130,19 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
       setValue('resourceId', resourceId);
       let launchConfigResults = {} as LaunchConfiguration;
 
+      // An environment of another template is not valid
+      const environmentPrompt = {
+        project_environment: { id: isTemplateChange ? null : promptedEnvironmentIdRef.current },
+      };
+
       const nodeResource = await fetchResource();
 
       // Fetch template credentials for job templates
       let templateCredentials: Credential[] = [];
       if (nodeType === RESOURCE_TYPE.job) {
-        launchConfigResults = await requestGet<LaunchConfiguration>(
-          awxAPI`/job_templates/${resourceId.toString()}/launch/`
+        launchConfigResults = await getSavedLaunchConfig(
+          resourceId,
+          environmentPrompt.project_environment.id
         );
 
         // Early step-data reset: clear prompt credentials as soon as the launch config is
@@ -177,6 +195,8 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
 
       launchConfigValue = {
         ...defaults,
+        extra_vars: getInitialExtraVars(launchConfigResults, environmentPrompt),
+        scm_branch: getInitialScmBranch(launchConfigResults, environmentPrompt),
         execution_environment: defaults.execution_environment,
         project_environment: getInitialProjectEnvironment(launchConfigResults),
         inventory: inventory?.id ? inventory : null,
@@ -219,7 +239,7 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
           const preservedPromptOverrides = isTemplateChange
             ? {}
             : {
-                inventory: prompts?.inventory ?? launchConfigValue.inventory,
+                inventory: prompts?.inventory?.id ? prompts.inventory : launchConfigValue.inventory,
                 execution_environment: prompts?.execution_environment
                   ? {
                       id: prompts?.execution_environment?.id ?? prompts?.execution_environment,
@@ -240,7 +260,7 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
                 diff_mode: prompts?.diff_mode ?? launchConfigValue?.diff_mode,
                 forks: prompts?.forks ?? launchConfigValue?.forks,
                 limit: prompts?.limit ?? launchConfigValue?.limit,
-                // Keep the prompt if it is there but empty: it was cleared, or the node has a branch
+                // Keep the prompt if it is there but empty, because it was cleared
                 project_environment:
                   prompts && 'project_environment' in prompts
                     ? prompts.project_environment

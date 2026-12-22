@@ -33,7 +33,7 @@ export function PageFormProjectEnvironmentSelect<
       name={props.name}
       label={t('Project environment')}
       labelHelp={t(
-        'Named branch, tag or commit of the project to run. Environments are defined in the Environments tab of the project. It cannot be combined with a source control branch.'
+        'Provides the branch, tag or commit of the project to run and, if the environment has them, the inventory, credentials and variables to use instead of the ones of the template. Environments are defined in the Environments tab of the project.'
       )}
       placeholder={t('Select project environment')}
       queryPlaceholder={t('Loading project environments...')}

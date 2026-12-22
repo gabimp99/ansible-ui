@@ -6,10 +6,10 @@ import { usePersistentFilters } from '@ansible/common-ui/PersistentFilters';
 import { useOptions } from '@ansible/common-ui/crud/useOptions';
 import { ButtonVariant } from '@patternfly/react-core';
 import { CubesIcon, ExclamationTriangleIcon, PlusCircleIcon } from '@patternfly/react-icons';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { awxAPI } from '../../common/api/awx-utils';
+import { isInventoryMissing } from '../../resources/projects/environments/projectEnvironmentUtils';
 import { useAwxView } from '../../common/useAwxView';
 import { JobTemplate } from '../../interfaces/JobTemplate';
 import { ActionsResponse, OptionsResponse } from '../../interfaces/OptionsResponse';
@@ -49,19 +49,11 @@ export function SchedulesList(props: {
   const resourceId = params.source_id ?? params.id;
 
   const compParams = useOutletContext<{ template: JobTemplate }>();
-  const isMissingResource = useMemo(
-    () =>
-      compParams?.template?.type === 'job_template' &&
-      (!compParams?.template?.summary_fields.project ||
-        (!compParams?.template?.summary_fields.inventory &&
-          !compParams?.template?.ask_inventory_on_launch)),
-    [
-      compParams?.template?.ask_inventory_on_launch,
-      compParams?.template?.summary_fields.inventory,
-      compParams?.template?.summary_fields.project,
-      compParams?.template?.type,
-    ]
-  );
+  const template = compParams?.template;
+  const isMissingResource =
+    template?.type === 'job_template' &&
+    (!template.summary_fields.project ||
+      isInventoryMissing({ ...template, inventory: template.summary_fields.inventory?.id }));
 
   const apiEndPoint: string | undefined = props.sublistEndpoint
     ? `${props.sublistEndpoint}/${resourceId}/schedules/`

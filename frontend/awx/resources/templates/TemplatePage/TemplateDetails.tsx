@@ -20,7 +20,10 @@ import { useVerbosityString } from '../../../common/useVerbosityString';
 import { InstanceGroup } from '../../../interfaces/InstanceGroup';
 import { JobTemplate } from '../../../interfaces/JobTemplate';
 import { AwxRoute } from '../../../main/AwxRoutes';
-import { formatProjectEnvironment } from '../../projects/environments/projectEnvironmentUtils';
+import {
+  formatProjectEnvironment,
+  isInventoryMissing,
+} from '../../projects/environments/projectEnvironmentUtils';
 import { WebhookService } from '../components/WebhookService';
 
 const DangerText = styled.span`
@@ -53,7 +56,7 @@ export function TemplateDetails(props: { templateId?: string; disableScroll?: bo
 
   if (error) return <AwxError error={error} handleRefresh={refresh} />;
   if (!template) return <LoadingPage breadcrumbs tabs />;
-  const { summary_fields: summaryFields, ask_inventory_on_launch: askInventoryOnLaunch } = template;
+  const { summary_fields: summaryFields } = template;
 
   const showOptionsField =
     template.become_enabled ||
@@ -106,7 +109,9 @@ export function TemplateDetails(props: { templateId?: string; disableScroll?: bo
       </PageDetail>
       <PageDetail
         label={t('Inventory')}
-        isEmpty={!summaryFields.inventory && askInventoryOnLaunch}
+        isEmpty={
+          !summaryFields.inventory && !isInventoryMissing({ ...template, inventory: undefined })
+        }
         helpText={t('Select the inventory containing the hosts you want this job to manage.')}
       >
         {summaryFields.inventory ? (
@@ -156,7 +161,7 @@ export function TemplateDetails(props: { templateId?: string; disableScroll?: bo
       <PageDetail
         label={t('Project environment')}
         helpText={t(
-          'Named branch, tag or commit of the project that jobs run by default. Environments are defined in the project.'
+          'Environment of the project that jobs use by default. If it has an inventory, credentials or variables, they are used instead of the ones of this template.'
         )}
       >
         {formatProjectEnvironment(summaryFields.project_environment)}

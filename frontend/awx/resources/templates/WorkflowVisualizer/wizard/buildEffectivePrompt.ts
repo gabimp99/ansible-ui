@@ -1,4 +1,8 @@
 import type { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
+import {
+  isInventoryInherited,
+  omitInheritedExtraVars,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import type { PromptFormValues } from '../types';
 import {
   type ResourcePromptSnapshot,
@@ -59,6 +63,12 @@ export function buildEffectivePrompt({
   } else {
     unsetInheritedPromptDefaults(effectivePrompt, launchConfig, resourceNode);
   }
+
+  // Values that come from the project environment are not overrides
+  if (isInventoryInherited(effectivePrompt, launchConfig)) {
+    effectivePrompt.inventory = { id: undefined };
+  }
+  effectivePrompt.extra_vars = omitInheritedExtraVars(effectivePrompt, launchConfig);
 
   effectivePrompt.original = {
     ...nodeOriginalResources,

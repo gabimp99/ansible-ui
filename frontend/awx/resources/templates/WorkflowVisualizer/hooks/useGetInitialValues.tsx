@@ -11,7 +11,11 @@ import type { Label } from '../../../../interfaces/Label';
 import type { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
 import type { Survey } from '../../../../interfaces/Survey';
 import type { WorkflowNode } from '../../../../interfaces/WorkflowNode';
-import { getInitialProjectEnvironment } from '../../../projects/environments/projectEnvironmentUtils';
+import {
+  getInitialProjectEnvironment,
+  getInitialScmBranch,
+  getSavedLaunchConfig,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { RESOURCE_TYPE } from '../constants';
 import { EdgeStatus, GraphNode, NodeResource, PromptFormValues, WizardFormValues } from '../types';
@@ -125,7 +129,8 @@ async function fetchNodeResources(nodeId: string, isNewNode: boolean) {
 async function processCredentials(
   ujt: NodeResource | undefined,
   nodeCredentials: Credential[],
-  promptCredentials: PromptFormValues['credentials'] | undefined
+  promptCredentials: PromptFormValues['credentials'] | undefined,
+  launch: LaunchConfiguration | undefined
 ) {
   if (!ujt?.id || ujt?.unified_job_type !== RESOURCE_TYPE.job) {
     return { templateCredentials: [], aggregateCredentials: undefined };
@@ -135,7 +140,8 @@ async function processCredentials(
   const aggregateCredentials = getAggregateCredentials(
     nodeCredentials,
     promptCredentials,
-    templateCredentials
+    // Include the ones that the project environment provides
+    launch?.defaults?.credentials ?? templateCredentials
   );
 
   return { templateCredentials, aggregateCredentials };
@@ -178,7 +184,20 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
       const nodeId = node.getId();
       const isNewNode = nodeId.includes('unsavedNode');
 
-      const launch = await getLaunchData(node);
+      let launch = await getLaunchData(node);
+      const projectEnvironment =
+        nodeData?.launch_data?.project_environment ??
+        getInitialProjectEnvironment(
+          launch,
+          nodeData?.resource?.summary_fields?.project_environment
+        );
+      const templateId = nodeData?.resource?.summary_fields?.unified_job_template?.id;
+      if (launch?.ask_project_environment_on_launch && templateId && projectEnvironment?.id) {
+        // The default values depend on the environment of the node
+        if (projectEnvironment.id !== launch.defaults?.project_environment?.id) {
+          launch = await getSavedLaunchConfig(templateId, projectEnvironment.id);
+        }
+      }
       const hidePromptStep = launch ? shouldHideOtherStep(launch) : true;
       const hideSurveyStep = launch?.survey_enabled === false;
 
@@ -209,7 +228,8 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
       const { templateCredentials, aggregateCredentials } = await processCredentials(
         defaults?.summary_fields?.unified_job_template,
         nodeCredentials,
-        prompt?.credentials
+        prompt?.credentials,
+        launch
       );
 
       // Process survey data if enabled
@@ -248,7 +268,12 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
           nodeInstanceGroups,
           templateInstanceGroups
         ),
-        inventory: prompt?.inventory ?? (nodeData?.resource?.summary_fields?.inventory || null),
+        // There is no id if the node uses the inventory of the environment since this session
+        inventory: prompt?.inventory
+          ? prompt.inventory.id
+            ? prompt.inventory
+            : null
+          : (nodeData?.resource?.summary_fields?.inventory ?? null),
         job_slice_count: resolvePromptField(
           defaults?.job_slice_count,
           prompt?.job_slice_count,
@@ -262,16 +287,11 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
         ),
         labels: prompt?.labels ?? (nodeLabels || []),
         limit: resolvePromptField(defaults?.limit, prompt?.limit, templateDefaults?.limit ?? ''),
-        project_environment:
-          prompt?.project_environment ??
-          getInitialProjectEnvironment(launch, {
-            project_environment: defaults?.summary_fields?.project_environment,
-            scm_branch: prompt?.scm_branch ?? defaults?.scm_branch,
-          }),
+        project_environment: projectEnvironment,
         scm_branch: resolvePromptField(
           defaults?.scm_branch,
           prompt?.scm_branch,
-          templateDefaults?.scm_branch ?? ''
+          getInitialScmBranch(launch, { project_environment: projectEnvironment })
         ),
         skip_tags: resolveTagField(prompt?.skip_tags, defaults?.skip_tags),
         timeout: resolvePromptField(

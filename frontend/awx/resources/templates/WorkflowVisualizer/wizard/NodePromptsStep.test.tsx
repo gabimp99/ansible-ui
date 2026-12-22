@@ -444,23 +444,20 @@ describe('NodePromptsStep', () => {
     expect(screen.getByTestId('mock-environment-select')).toHaveTextContent('Project 7');
   });
 
-  it.each([
-    [{ id: 3 }, true],
-    [{ id: null }, false],
-    [undefined, false],
-  ])(
-    'should disable the branch when the environment is %s: %s',
-    (project_environment, disabled) => {
-      const launch_config = createLaunchConfig({
-        ask_project_environment_on_launch: true,
-        ask_scm_branch_on_launch: true,
-      });
-      const resource = { ...baseTemplate, project: 7 } as JobTemplate;
-      render(
-        <TestWrapper defaultValues={{ resource, launch_config, prompt: { project_environment } }} />
-      );
-      const branch = screen.getByRole('textbox', { name: /Source control branch/ });
-      expect(branch.hasAttribute('disabled')).toBe(disabled);
-    }
-  );
+  it('should explain which branch is used with an environment', () => {
+    const launch_config = createLaunchConfig({
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: true,
+    });
+    const resource = { ...baseTemplate, project: 7 } as JobTemplate;
+    const helperText = 'If blank, the branch of the project environment is used.';
+    const prompt = { project_environment: { id: 3 } };
+    const { unmount } = render(<TestWrapper defaultValues={{ resource, launch_config, prompt }} />);
+    expect(screen.getByRole('textbox', { name: /Source control branch/ })).toBeEnabled();
+    expect(screen.getByText(helperText)).toBeInTheDocument();
+    unmount();
+
+    render(<TestWrapper defaultValues={{ resource, launch_config }} />);
+    expect(screen.queryByText(helperText)).not.toBeInTheDocument();
+  });
 });

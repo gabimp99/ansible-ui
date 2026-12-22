@@ -45,14 +45,6 @@ interface CreateWorkflowNodePayload {
 }
 type CreatePayloadProperty = keyof CreateWorkflowNodePayload;
 
-/** The API accepts an environment or a branch, so selecting an environment removes the branch. */
-function getScmBranchOverride(launchData: GraphNodeData['launch_data'] | undefined) {
-  const isEnvironmentSelected =
-    launchData?.original?.launch_config?.ask_project_environment_on_launch &&
-    launchData.project_environment?.id;
-  return isEnvironmentSelected ? null : launchData?.scm_branch;
-}
-
 export function useSaveVisualizer(templateId: string) {
   const controller = useVisualizationController();
   const deleteRequest = useDeleteRequest();
@@ -249,7 +241,7 @@ export function useSaveVisualizer(templateId: string) {
         setValue('job_type', launch_data?.job_type, true);
         setValue('limit', launch_data?.limit, true);
         setValue('project_environment', launch_data?.project_environment?.id, true);
-        setValue('scm_branch', getScmBranchOverride(launch_data), true);
+        setValue('scm_branch', launch_data?.scm_branch, true);
         setValue('skip_tags', launch_data?.skip_tags?.map((tag) => tag.name).join(','), true);
         setValue('timeout', launch_data?.timeout, true);
         setValue('verbosity', launch_data?.verbosity, true);
@@ -367,7 +359,7 @@ export function useSaveVisualizer(templateId: string) {
           setValue('job_type', launch_data?.job_type, true);
           setValue('limit', launch_data?.limit, true);
           setValue('project_environment', launch_data?.project_environment?.id, true);
-          setValue('scm_branch', getScmBranchOverride(launch_data), true);
+          setValue('scm_branch', launch_data?.scm_branch, true);
           setValue('skip_tags', launch_data?.skip_tags?.map((tag) => tag.name).join(','), true);
           setValue('timeout', launch_data?.timeout, true);
           setValue('verbosity', launch_data?.verbosity, true);

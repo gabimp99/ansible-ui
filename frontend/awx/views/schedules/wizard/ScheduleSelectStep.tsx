@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { Survey } from '../../../interfaces/Survey';
 import { InstanceGroup } from '../../../interfaces/InstanceGroup';
 import { Label } from '../../../interfaces/Label';
+import { getSavedLaunchConfig } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { PromptFormValues } from '../../../resources/templates/WorkflowVisualizer/types';
 import { LoadingState } from '@ansible/ansible-ui-framework/components/LoadingState';
 
@@ -118,7 +119,15 @@ export function ScheduleSelectStep(props: {
             ? awxAPI`/job_templates/${urlId?.toString()}/`
             : awxAPI`/workflow_job_templates/${urlId.toString()}/`;
         const resource = await requestGet<ScheduleResources>(endPoint);
-        const launchConfig = await requestGet<LaunchConfiguration>(`${endPoint}launch/`);
+        let launchConfig = await requestGet<LaunchConfiguration>(`${endPoint}launch/`);
+        if (schedule_id && launchConfig.ask_project_environment_on_launch) {
+          // The default values depend on the environment that is saved in the schedule
+          const schedule = await requestGet<Schedule>(awxAPI`/schedules/${schedule_id}/`);
+          const environmentId = schedule.summary_fields.project_environment?.id;
+          if (environmentId) {
+            launchConfig = await getSavedLaunchConfig(urlId, environmentId);
+          }
+        }
         let credentials: Credential[] = [];
         let instanceGroups: InstanceGroup[] = [];
         let scheduleLabels: Label[] = [];

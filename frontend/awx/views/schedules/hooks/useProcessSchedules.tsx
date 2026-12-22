@@ -3,6 +3,7 @@ import { usePostRequest } from '@ansible/common-ui/crud/usePostRequest';
 import { useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { awxAPI } from '../../../common/api/awx-utils';
+import { omitInheritedExtraVars } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { Schedule } from '../../../interfaces/Schedule';
 import { BaseSchedulePayload, ScheduleAccessoriesPayload, ScheduleFormWizard } from '../types';
 import { ensureUntilZSuffix, mungePromptData, mungeSurveyAndExtraVarsData } from './ruleHelpers';
@@ -77,7 +78,10 @@ export const useProcessSchedule = () => {
           const requestPayload: BaseSchedulePayload | ScheduleAccessoriesPayload = {
             ...payload,
             ...promptData,
-            extra_data: mungeSurveyAndExtraVarsData(survey ?? {}, prompt?.extra_vars ?? ''),
+            extra_data: mungeSurveyAndExtraVarsData(
+              survey ?? {},
+              omitInheritedExtraVars(prompt, payloadData.launch_config)
+            ),
           };
           schedule = await request(
             awxAPI`/workflow_job_templates/${id.toString()}/schedules/`,
@@ -99,7 +103,10 @@ export const useProcessSchedule = () => {
           const requestPayload: BaseSchedulePayload | ScheduleAccessoriesPayload = {
             ...payload,
             ...promptData,
-            extra_data: mungeSurveyAndExtraVarsData(survey ?? {}, prompt?.extra_vars ?? ''),
+            extra_data: mungeSurveyAndExtraVarsData(
+              survey ?? {},
+              omitInheritedExtraVars(prompt, payloadData.launch_config)
+            ),
           };
           schedule = await request(
             awxAPI`/job_templates/${id.toString()}/schedules/`,

@@ -712,10 +712,11 @@ describe('useGetSchedulePromptValues', () => {
       expect((await getPromptValues({})).project_environment).toEqual(production);
     });
 
-    it('should not use the default if the schedule has a branch', async () => {
+    it('should only fill in the branch if the schedule overrides the one of the environment', async () => {
       const values = await getPromptValues({ scm_branch: 'fix' });
-      expect(values.project_environment).toBeUndefined();
+      expect(values.project_environment).toEqual(production);
       expect(values.scm_branch).toBe('fix');
+      expect((await getPromptValues({ scm_branch: '' })).scm_branch).toBe('');
     });
   });
 });

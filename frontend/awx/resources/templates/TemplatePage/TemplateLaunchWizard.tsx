@@ -29,7 +29,11 @@ import { UnifiedJob } from '../../../interfaces/UnifiedJob';
 import { WorkflowJobTemplate } from '../../../interfaces/WorkflowJobTemplate';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { useGetJobOutputUrl } from '../../../views/jobs/useGetJobOutputUrl';
-import { getInitialProjectEnvironment } from '../../projects/environments/projectEnvironmentUtils';
+import {
+  getInitialExtraVars,
+  getInitialProjectEnvironment,
+  getInitialScmBranch,
+} from '../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../JobTemplateFormHelpers';
 import { PromptFormValues } from '../WorkflowVisualizer/types';
 import { NodePromptsStep as PromptStep } from '../WorkflowVisualizer/wizard/NodePromptsStep';
@@ -116,7 +120,7 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
   if (!config || !template) return <LoadingPage breadcrumbs tabs />;
   const handleSubmit = async (formValues: TemplateLaunch) => {
     if (formValues) {
-      const { credential_passwords = {}, prompt = undefined, survey } = formValues;
+      const { credential_passwords = {}, launch_config, prompt = undefined, survey } = formValues;
 
       try {
         const labelPayload = config.ask_labels_on_launch
@@ -161,12 +165,9 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
           setValue('job_tags', prompt.job_tags?.map((tag) => tag.name).join(','));
           setValue('job_type', prompt.job_type);
           setValue('limit', prompt.limit);
-          // The API accepts an environment or a branch, not both
-          if (prompt.project_environment?.id) {
+          prompt.project_environment?.id &&
             setValue('project_environment', prompt.project_environment.id);
-          } else {
-            setValue('scm_branch', prompt.scm_branch);
-          }
+          setValue('scm_branch', prompt.scm_branch);
           setValue('skip_tags', prompt.skip_tags?.map((tag) => tag.name).join(','));
           setValue('timeout', prompt.timeout);
           setValue('verbosity', prompt.verbosity);
@@ -195,7 +196,8 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
           };
         }
 
-        if (config?.passwords_needed_to_start?.length > 0) {
+        // Selecting another project environment changes the launch configuration
+        if ((launch_config ?? config)?.passwords_needed_to_start?.length > 0) {
           payload = {
             ...payload,
             credential_passwords: { ...credential_passwords },
@@ -274,8 +276,8 @@ export function LaunchWizard({
         instance_groups: defaults.instance_groups,
         diff_mode: defaults.diff_mode,
         project_environment: getInitialProjectEnvironment(config),
-        scm_branch: defaults.scm_branch,
-        extra_vars: defaults.extra_vars,
+        scm_branch: getInitialScmBranch(config),
+        extra_vars: getInitialExtraVars(config),
         forks: defaults.forks,
         job_slice_count: defaults.job_slice_count,
         job_tags: parseStringToTagArray(defaults.job_tags),
@@ -305,13 +307,15 @@ export function LaunchWizard({
       hidden: (wizardValues: Partial<TemplateLaunch>) => {
         const { prompt = {} } = wizardValues;
         if (!prompt && !config) return true;
+        // Selecting another project environment changes the launch configuration
+        const launchConfig = wizardValues.launch_config ?? config;
         const credentials =
           'credentials' in prompt
             ? (wizardValues?.prompt?.credentials as Credential[])
-            : (config.defaults.credentials as unknown as Credential[]);
+            : (launchConfig.defaults.credentials as unknown as Credential[]);
 
-        const launchConfigAsksCredentials = config.ask_credential_on_launch;
-        const launchConfigRequiresPasswords = config.passwords_needed_to_start?.length > 0;
+        const launchConfigAsksCredentials = launchConfig.ask_credential_on_launch;
+        const launchConfigRequiresPasswords = launchConfig.passwords_needed_to_start?.length > 0;
         if (!launchConfigAsksCredentials && launchConfigRequiresPasswords) {
           // show step if the template requires passwords but doesn't prompt for credentials
           return false;
@@ -319,7 +323,7 @@ export function LaunchWizard({
 
         const showCredentialPasswordsStep = credentials?.some((credential: Credential) => {
           if (!credential.inputs) {
-            const launchConfigCredential = config.defaults.credentials?.find(
+            const launchConfigCredential = launchConfig.defaults.credentials?.find(
               (defaultCred) => JSON.stringify(defaultCred.id) === JSON.stringify(credential.id)
             );
             return launchConfigCredential && launchConfigCredential?.passwords_needed?.length > 0;

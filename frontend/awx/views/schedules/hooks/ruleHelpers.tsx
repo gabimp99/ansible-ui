@@ -2,6 +2,7 @@ import { parseVariableField } from '@ansible/ansible-ui-framework/utils/codeEdit
 import { useTranslation } from 'react-i18next';
 import { Frequency, Options, RRule } from 'rrule';
 import { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
+import { isInventoryInherited } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { stringifyTags } from '../../../resources/templates/JobTemplateFormHelpers';
 import { PromptFormValues } from '../../../resources/templates/WorkflowVisualizer/types';
 
@@ -116,7 +117,7 @@ export function mungePromptData(
 
   // Always include these basic fields from prompt
   if (prompt.inventory?.id) {
-    result.inventory = prompt.inventory.id;
+    result.inventory = isInventoryInherited(prompt, launchConfig) ? null : prompt.inventory.id;
   }
 
   if (prompt.execution_environment?.id) {
@@ -154,8 +155,7 @@ export function mungePromptData(
     }
 
     if (launchConfig.ask_scm_branch_on_launch) {
-      // The API accepts an environment or a branch, not both
-      result.scm_branch = result.project_environment ? '' : (prompt.scm_branch ?? '');
+      result.scm_branch = prompt.scm_branch ?? '';
     }
 
     if (launchConfig.ask_forks_on_launch && prompt.forks !== undefined) {

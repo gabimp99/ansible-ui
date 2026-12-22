@@ -10,9 +10,11 @@ import { ConditionalField } from './ConditionalField';
 export function CredentialPasswordsStep<T extends LaunchConfiguration | RelaunchConfig>(props: {
   config: T;
 }) {
-  const { config } = props;
   const { t } = useTranslation();
   const { wizardData } = usePageWizard();
+  // Selecting another project environment changes the launch configuration
+  const config: LaunchConfiguration | RelaunchConfig =
+    (wizardData as Partial<TemplateLaunch>).launch_config ?? props.config;
   const vaultsThatPrompt: string[] = [];
   let showCredentialPasswordSsh = false;
   let showCredentialPasswordPrivilegeEscalation = false;

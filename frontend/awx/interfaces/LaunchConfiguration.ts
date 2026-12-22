@@ -42,6 +42,7 @@ export interface LaunchConfiguration {
     vault_password: string;
     [key: `vault_password.${string}`]: string;
   };
+  /** The inventory, credentials and extra_vars include what the project environment provides. */
   defaults: {
     inventory: {
       name: string;

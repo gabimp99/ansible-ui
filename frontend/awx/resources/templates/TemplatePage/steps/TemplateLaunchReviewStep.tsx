@@ -19,7 +19,10 @@ import { Survey } from '../../../../interfaces/Survey';
 import { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
-import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
+import {
+  getBranchOverride,
+  getEffectiveProjectEnvironmentId,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import type { TemplateLaunch } from '../TemplateLaunchWizard';
 
 function getSurveySpecUrl(template: JobTemplate | WorkflowJobTemplate) {
@@ -163,8 +166,8 @@ export function TemplateLaunchReviewStep(
           />
         </PageDetail>
       )}
-      <PageDetail label={t('Source control branch')} isEmpty={Boolean(projectEnvironmentId)}>
-        {prompt?.scm_branch}
+      <PageDetail label={t('Source control branch')}>
+        {getBranchOverride(prompt?.scm_branch, template, Boolean(projectEnvironmentId))}
       </PageDetail>
       {template.type === 'job_template' && (
         <PageDetail label={t('Playbook')}>{template?.playbook}</PageDetail>

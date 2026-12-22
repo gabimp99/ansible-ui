@@ -1,4 +1,6 @@
 import { RequestError } from '@ansible/common-ui/crud/RequestError';
+import type { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
+import { isInventoryMissing } from '../../../projects/environments/projectEnvironmentUtils';
 import { RESOURCE_TYPE } from '../constants';
 import { WizardFormValues } from '../types';
 import { fetchLaunchConfigLoadResult } from './fetchLaunchConfigLoadResult';
@@ -49,6 +51,19 @@ export function validateRequiredCredentialTypes(
   }
 }
 
+/** Types of the credentials that the environment adds to the ones of the job template. */
+function getEnvironmentCredentialTypes(
+  launchConfig: LaunchConfiguration | null | undefined,
+  templateTypes: CredentialType[]
+): CredentialType[] {
+  if (!launchConfig?.ask_credential_on_launch || !launchConfig.ask_project_environment_on_launch) {
+    return [];
+  }
+  return (launchConfig.defaults?.credentials ?? [])
+    .filter(({ credential_type }) => !templateTypes.some(({ id }) => id === credential_type))
+    .map(({ credential_type, name }) => ({ id: credential_type, name }));
+}
+
 export async function awaitNodeLaunchConfigForWizard(
   wizardData: Partial<WizardFormValues>,
   previousWizardData: Partial<WizardFormValues> = {}
@@ -61,8 +76,13 @@ export async function awaitNodeLaunchConfigForWizard(
     return undefined;
   }
 
+  // The environment that was selected for another template is not valid for this one
+  const environmentId =
+    previousWizardData.resourceId === resourceId
+      ? wizardData.prompt?.project_environment?.id
+      : undefined;
   const loadResult = await ensureLaunchConfigLoad(node_type, resourceId, () =>
-    fetchLaunchConfigLoadResult(node_type, resourceId)
+    fetchLaunchConfigLoadResult(node_type, resourceId, environmentId)
   );
   if (loadResult) {
     return {
@@ -92,7 +112,10 @@ export function validateNodePromptsStep(
     merged.prompt?.requiredCredentialTypes ||
     wizardData.prompt?.requiredCredentialTypes ||
     fallbackRequiredCredentialTypes;
-  validateRequiredCredentialTypes(t, merged, requiredCredentialTypes);
+  validateRequiredCredentialTypes(t, merged, [
+    ...requiredCredentialTypes,
+    ...getEnvironmentCredentialTypes(merged.launch_config, requiredCredentialTypes),
+  ]);
 }
 
 export async function validateNodeTypeStep(
@@ -115,11 +138,7 @@ export function validateJobTemplateRequirements(
     return;
   }
   if ('project' in resource && 'inventory' in resource && 'ask_inventory_on_launch' in resource) {
-    if (
-      !resource?.project ||
-      resource?.project === null ||
-      ((!resource?.inventory || resource?.inventory === null) && !resource?.ask_inventory_on_launch)
-    ) {
+    if (!resource.project || isInventoryMissing(resource)) {
       const errors = {
         __all__: [
           t(

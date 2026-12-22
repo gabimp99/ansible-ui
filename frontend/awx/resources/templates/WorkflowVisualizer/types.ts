@@ -110,6 +110,8 @@ export interface NodeResource {
   inventory?: number;
   project?: number | null;
   ask_inventory_on_launch?: boolean;
+  project_environment?: number | null;
+  ask_project_environment_on_launch?: boolean;
   summary_fields?: { inventory: { kind: string } };
 }
 

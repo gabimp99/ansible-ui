@@ -1,6 +1,10 @@
-import type { SummaryFieldsByUser } from './summary-fields/summary-fields';
+import type { LaunchConfigCredential } from './LaunchConfiguration';
+import type { SummaryFieldInventory, SummaryFieldsByUser } from './summary-fields/summary-fields';
 
-/** A named branch, tag or commit of a project that job templates can use. */
+/**
+ * Where the job templates of a project can run: a branch, tag or commit, and optionally the
+ * inventory, credentials and variables to use instead of the ones of the job template.
+ */
 export interface ProjectEnvironment {
   id: number;
   type: 'project_environment';
@@ -9,14 +13,22 @@ export interface ProjectEnvironment {
   description: string;
   project: number;
   scm_branch: string;
+  inventory: number | null;
+  extra_vars: string;
+  /** Its inventory or a credential was deleted. It can not be used until it is saved again. */
+  missing_resources: boolean;
   created: string;
   modified: string;
   related: {
     project: string;
+    inventory?: string;
+    credentials: string;
     activity_stream: string;
   };
   summary_fields: {
     project: { id: number; name: string };
+    inventory?: SummaryFieldInventory;
+    credentials: LaunchConfigCredential[];
     created_by?: SummaryFieldsByUser;
     modified_by?: SummaryFieldsByUser;
     user_capabilities: {

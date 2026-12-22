@@ -15,7 +15,10 @@ import type { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemp
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
-import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
+import {
+  getBranchOverride,
+  getEffectiveProjectEnvironmentId,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import { CredentialDetail } from '../../TemplatePage/steps/TemplateLaunchReviewStep';
 import type { WizardFormValues } from '../types';
 import { processSurvey } from './helpers';
@@ -152,8 +155,8 @@ export function PromptReviewDetails() {
           />
         </PageDetail>
       )}
-      <PageDetail label={t('Source control branch')} isEmpty={Boolean(projectEnvironmentId)}>
-        {scm_branch}
+      <PageDetail label={t('Source control branch')}>
+        {getBranchOverride(scm_branch, template, Boolean(projectEnvironmentId))}
       </PageDetail>
       {template.type === 'job_template' && (
         <PageDetail label={t('Playbook')}>{template?.playbook}</PageDetail>

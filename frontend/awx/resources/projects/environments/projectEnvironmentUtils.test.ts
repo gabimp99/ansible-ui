@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
 import {
   formatProjectEnvironment,
+  getBranchOverride,
   getEffectiveProjectEnvironmentId,
+  getInitialExtraVars,
   getInitialProjectEnvironment,
+  getInitialScmBranch,
+  isInventoryInherited,
+  isInventoryMissing,
+  omitInheritedExtraVars,
+  replaceDefaultExtraVars,
   supportsProjectEnvironments,
 } from './projectEnvironmentUtils';
 
@@ -49,36 +56,91 @@ describe('getInitialProjectEnvironment', () => {
   });
 
   it('should prefer the saved environment', () => {
-    expect(
-      getInitialProjectEnvironment(launchConfig(true), { project_environment: staging })
-    ).toEqual(staging);
-  });
-
-  it('should not use the default if a branch is saved, because the branch replaces it', () => {
-    expect(getInitialProjectEnvironment(launchConfig(true), { scm_branch: 'fix' })).toBeUndefined();
+    expect(getInitialProjectEnvironment(launchConfig(true), staging)).toEqual(staging);
+    expect(getInitialProjectEnvironment(launchConfig(false), staging)).toBeUndefined();
   });
 });
 
 describe('getEffectiveProjectEnvironmentId', () => {
-  const template = {
-    project_environment: 1,
-    ask_project_environment_on_launch: true,
-    ask_scm_branch_on_launch: true,
-  };
+  const template = { project_environment: 1, ask_project_environment_on_launch: true };
 
-  it('should prefer the prompted environment, then the prompted branch, then the default', () => {
-    expect(
-      getEffectiveProjectEnvironmentId({ project_environment: staging, scm_branch: 'x' }, template)
-    ).toBe(2);
-    expect(getEffectiveProjectEnvironmentId({ scm_branch: 'x' }, template)).toBeUndefined();
+  it('should prefer the prompted environment, then the default', () => {
+    expect(getEffectiveProjectEnvironmentId({ project_environment: staging }, template)).toBe(2);
     expect(getEffectiveProjectEnvironmentId({ project_environment: { id: null } }, template)).toBe(
       1
     );
   });
 
-  it('should ignore values that the template does not prompt for', () => {
-    const prompt = { project_environment: staging, scm_branch: 'x' };
+  it('should ignore the prompt if the template does not ask for it', () => {
+    const prompt = { project_environment: staging };
     expect(getEffectiveProjectEnvironmentId(prompt, { project_environment: 1 })).toBe(1);
     expect(getEffectiveProjectEnvironmentId(prompt, {})).toBeUndefined();
+  });
+});
+
+describe('getBranchOverride', () => {
+  it('should hide the branch of the template if there is an environment', () => {
+    expect(getBranchOverride('main', { scm_branch: 'main' }, true)).toBeUndefined();
+    expect(getBranchOverride('main', { scm_branch: 'main' }, false)).toBe('main');
+    expect(getBranchOverride('fix', { scm_branch: 'main' }, true)).toBe('fix');
+  });
+});
+
+describe('isInventoryMissing', () => {
+  it.each([
+    [{}, true],
+    [{ inventory: null, project_environment: null }, true],
+    [{ inventory: 1 }, false],
+    [{ project_environment: 1 }, false],
+    [{ ask_inventory_on_launch: true }, false],
+    [{ ask_project_environment_on_launch: true }, false],
+  ])('should be for %s: %s', (template, expected) => {
+    expect(isInventoryMissing(template)).toBe(expected);
+  });
+});
+
+describe('values inherited from the environment', () => {
+  const config = {
+    ask_project_environment_on_launch: true,
+    defaults: {
+      scm_branch: 'main',
+      inventory: { id: 8, name: 'prod' },
+      extra_vars: '{"app": "shop", "replicas": 5}',
+    },
+  } as LaunchConfiguration;
+  const project_environment = { id: 1 };
+
+  it('should start the form with them', () => {
+    expect(getInitialScmBranch(config, { project_environment })).toBe('');
+    expect(getInitialScmBranch(config)).toBe('main');
+    expect(getInitialExtraVars(config, { project_environment })).toBe('app: shop\nreplicas: 5\n');
+    // The text of the template is not changed
+    expect(getInitialExtraVars(config)).toBe('{"app": "shop", "replicas": 5}');
+  });
+
+  it('should not save them as overrides', () => {
+    expect(isInventoryInherited({ project_environment, inventory: { id: 8 } }, config)).toBe(true);
+    expect(isInventoryInherited({ project_environment, inventory: { id: 9 } }, config)).toBe(false);
+    expect(isInventoryInherited({ project_environment, inventory: null }, config)).toBe(false);
+    expect(isInventoryInherited({ inventory: { id: 8 } }, config)).toBe(false);
+
+    const extra_vars = 'app: shop\nreplicas: 9\ndebug: true';
+    expect(omitInheritedExtraVars({ project_environment, extra_vars }, config)).toBe(
+      'replicas: 9\ndebug: true\n'
+    );
+    expect(omitInheritedExtraVars({ extra_vars }, config)).toBe(extra_vars);
+  });
+
+  it('should replace them and keep the added variables when the environment changes', () => {
+    const newConfig = {
+      ask_project_environment_on_launch: true,
+      defaults: { extra_vars: '{"app": "shop", "replicas": 1, "region": "eu"}' },
+    } as LaunchConfiguration;
+    expect(replaceDefaultExtraVars('app: shop\nreplicas: 9', config, newConfig, 2)).toBe(
+      'app: shop\nreplicas: 1\nregion: eu\n'
+    );
+    expect(replaceDefaultExtraVars('region: us\ndebug: true', config, newConfig, 2)).toBe(
+      'app: shop\nreplicas: 1\nregion: eu\ndebug: true\n'
+    );
   });
 });

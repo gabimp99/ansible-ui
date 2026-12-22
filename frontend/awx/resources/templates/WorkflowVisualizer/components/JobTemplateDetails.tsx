@@ -12,10 +12,15 @@ import { ExecutionEnvironment } from '../../../../interfaces/ExecutionEnvironmen
 import { InstanceGroup } from '../../../../interfaces/InstanceGroup';
 import { Inventory } from '../../../../interfaces/Inventory';
 import { JobTemplate } from '../../../../interfaces/JobTemplate';
+import { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
 import { Label as ILabel } from '../../../../interfaces/Label';
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
-import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
+import {
+  getBranchOverride,
+  getEffectiveProjectEnvironmentId,
+  mergeExtraVars,
+} from '../../../projects/environments/projectEnvironmentUtils';
 import { WebhookService } from '../../components/WebhookService';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { useGetTimeoutString } from '../hooks';
@@ -63,11 +68,27 @@ function useAggregateJobTemplateDetails({
 
   const isTemplateChanged = Boolean(promptValues?.original?.isTemplateChange);
 
-  const credentials = resolveArrayField(
+  const projectEnvironmentId = getEffectiveProjectEnvironmentId(
+    {
+      project_environment:
+        promptValues?.project_environment ??
+        (isTemplateChanged ? undefined : nodeValues?.summary_fields?.project_environment),
+    },
+    template
+  );
+  // What the node inherits if the environment replaces the values of the template
+  const { data: environmentLaunch } = useGet<LaunchConfiguration>(
+    projectEnvironmentId
+      ? awxAPI`/job_templates/${template.id.toString()}/launch/?project_environment=${projectEnvironmentId.toString()}`
+      : undefined
+  );
+  const environmentDefaults = environmentLaunch?.defaults;
+
+  const credentials = resolveArrayField<PromptFormValues['credentials'][number]>(
     promptValues?.credentials,
     template.ask_credential_on_launch,
     nodeCredentials?.results,
-    templateCredentials?.results,
+    environmentDefaults?.credentials ?? templateCredentials?.results,
     isTemplateChanged
   );
   const diffMode = resolveScalar(
@@ -93,12 +114,19 @@ function useAggregateJobTemplateDetails({
     templateInstanceGroups?.results,
     isTemplateChanged
   );
-  const inventory = resolveScalar(
-    promptValues?.inventory,
-    nodeValues.summary_fields.inventory,
-    template.summary_fields.inventory,
-    isTemplateChanged
-  );
+  const inheritedInventory = environmentDefaults?.inventory?.id
+    ? environmentDefaults.inventory
+    : template.summary_fields.inventory;
+  const inventory =
+    resolveScalar<{ id?: number } | undefined>(
+      // Without an id, it was changed to the one of the environment
+      promptValues?.inventory && !promptValues.inventory.id
+        ? inheritedInventory
+        : promptValues?.inventory,
+      nodeValues.summary_fields.inventory,
+      inheritedInventory,
+      isTemplateChanged
+    ) ?? inheritedInventory;
   const jobSliceCount = resolveScalar(
     promptValues?.job_slice_count,
     nodeValues?.job_slice_count,
@@ -137,16 +165,6 @@ function useAggregateJobTemplateDetails({
     template.scm_branch,
     isTemplateChanged
   );
-  const projectEnvironmentId = getEffectiveProjectEnvironmentId(
-    {
-      project_environment:
-        promptValues?.project_environment ??
-        (isTemplateChanged ? undefined : nodeValues?.summary_fields?.project_environment),
-      scm_branch:
-        promptValues?.scm_branch ?? (isTemplateChanged ? undefined : nodeValues?.scm_branch),
-    },
-    template
-  );
   const skipTags = resolveTagField(
     promptValues?.skip_tags,
     template.ask_skip_tags_on_launch,
@@ -176,6 +194,9 @@ function useAggregateJobTemplateDetails({
     isTemplateChanged
   );
 
+  if (environmentDefaults) {
+    variables = mergeExtraVars(environmentDefaults.extra_vars, variables);
+  }
   if (surveyValues) {
     variables = mergeSurveyIntoVariables(variables, surveyValues);
   }
@@ -329,7 +350,7 @@ export function JobTemplateDetails({
       </PromptDetail>
       <PromptDetail
         label={t('Source control branch')}
-        isEmpty={!scmBranch || Boolean(projectEnvironmentId)}
+        isEmpty={!getBranchOverride(scmBranch, template, Boolean(projectEnvironmentId))}
         isOverridden={scmBranch !== template.scm_branch}
         overriddenValue={template.scm_branch}
       >

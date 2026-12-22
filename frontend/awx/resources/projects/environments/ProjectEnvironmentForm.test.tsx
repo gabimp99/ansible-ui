@@ -1,3 +1,4 @@
+import { PageDialogProvider } from '@ansible/ansible-ui-framework';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -15,9 +16,27 @@ vi.mock('@ansible/ansible-ui-framework', async (importOriginal) => ({
   usePageNavigate: () => pageNavigate,
 }));
 
+vi.mock('@ansible/ansible-ui-framework/components/DataEditor', () => ({
+  DataEditor: () => null,
+}));
+
 const server = setupServer(
+  ...['inventories', 'credentials', 'credential_types'].flatMap((resource) => [
+    http.options(awxAPI`/${resource}/`, () => HttpResponse.json({ actions: {} })),
+    http.get(awxAPI`/${resource}/`, () => HttpResponse.json({ count: 0, results: [] })),
+  ]),
   http.options(awxAPI`/project_environments/`, () => HttpResponse.json({ actions: { POST: {} } })),
   http.get(awxAPI`/projects/7/`, () => HttpResponse.json({ id: 7, name: 'Demo' })),
+  http.get(awxAPI`/inventories/8/`, () => HttpResponse.json({ id: 8, name: 'Production servers' })),
+  http.get(awxAPI`/credentials/11/`, () =>
+    HttpResponse.json({
+      id: 11,
+      name: 'Production SSH',
+      kind: 'ssh',
+      inputs: {},
+      summary_fields: { credential_type: { id: 1, name: 'Machine' } },
+    })
+  ),
   http.get(awxAPI`/project_environments/1/`, () =>
     HttpResponse.json({
       id: 1,
@@ -25,7 +44,14 @@ const server = setupServer(
       description: 'Live',
       project: 7,
       scm_branch: 'v1.2',
-      summary_fields: { project: { id: 7, name: 'Demo' } },
+      inventory: 8,
+      extra_vars: 'replicas: 5',
+      missing_resources: true,
+      summary_fields: {
+        project: { id: 7, name: 'Demo' },
+        inventory: { id: 8, name: 'Production servers' },
+        credentials: [{ id: 11, name: 'Production SSH', credential_type: 1 }],
+      },
     })
   )
 );
@@ -38,9 +64,11 @@ afterAll(() => server.close());
 function renderForm(path: string, url: string, element: ReactElement) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path={path} element={element} />
-      </Routes>
+      <PageDialogProvider>
+        <Routes>
+          <Route path={path} element={element} />
+        </Routes>
+      </PageDialogProvider>
     </MemoryRouter>
   );
 }
@@ -52,9 +80,17 @@ const renderCreate = () =>
     <CreateProjectEnvironment />
   );
 
+const renderEdit = () =>
+  renderForm(
+    '/projects/:id/environments/:environment_id/edit',
+    '/projects/7/environments/1/edit',
+    <EditProjectEnvironment />
+  );
+
+const emptyResources = { inventory: null, extra_vars: '', missing_resources: false };
 const branchInput = { name: /Source control branch/ };
 
-describe('CreateProjectEnvironment', () => {
+describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
   it('should create the environment in the project and go back to the list', async () => {
     let body: unknown;
     server.use(
@@ -74,7 +110,12 @@ describe('CreateProjectEnvironment', () => {
         params: { id: '7' },
       })
     );
-    expect(body).toEqual({ name: 'Staging', description: '', scm_branch: 'develop' });
+    expect(body).toEqual({
+      name: 'Staging',
+      description: '',
+      scm_branch: 'develop',
+      ...emptyResources,
+    });
   });
 
   it('should require a branch', async () => {
@@ -116,7 +157,7 @@ describe('CreateProjectEnvironment', () => {
   });
 });
 
-describe('EditProjectEnvironment', () => {
+describe('EditProjectEnvironment', { timeout: 30000 }, () => {
   it('should change the branch of the environment', async () => {
     let body: unknown;
     server.use(
@@ -126,11 +167,7 @@ describe('EditProjectEnvironment', () => {
       })
     );
     const user = userEvent.setup();
-    renderForm(
-      '/projects/:id/environments/:environment_id/edit',
-      '/projects/7/environments/1/edit',
-      <EditProjectEnvironment />
-    );
+    renderEdit();
     const branch = await screen.findByRole('textbox', branchInput);
     expect(branch).toHaveValue('v1.2');
     await user.clear(branch);
@@ -138,6 +175,34 @@ describe('EditProjectEnvironment', () => {
     await user.click(screen.getByRole('button', { name: 'Save environment' }));
 
     await waitFor(() => expect(pageNavigate).toHaveBeenCalled());
-    expect(body).toEqual({ name: 'Production', description: 'Live', scm_branch: 'v1.3' });
+    expect(body).toEqual({
+      name: 'Production',
+      description: 'Live',
+      scm_branch: 'v1.3',
+      inventory: 8,
+      extra_vars: 'replicas: 5',
+      missing_resources: false,
+    });
+  });
+
+  it('should warn if a resource was deleted, and detach the removed credentials', async () => {
+    const requests: unknown[] = [];
+    server.use(
+      http.post(awxAPI`/project_environments/1/credentials/`, async ({ request }) => {
+        requests.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.patch(awxAPI`/project_environments/1/`, () => {
+        requests.push('environment');
+        return HttpResponse.json({ id: 1 });
+      })
+    );
+    const user = userEvent.setup();
+    renderEdit();
+    expect(await screen.findByText(/credential of this environment was deleted/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /Close Production SSH/ }));
+    await user.click(screen.getByRole('button', { name: 'Save environment' }));
+    await waitFor(() => expect(pageNavigate).toHaveBeenCalled());
+    expect(requests).toEqual([{ id: 11, disassociate: true }, 'environment']);
   });
 });

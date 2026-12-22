@@ -1028,7 +1028,11 @@ describe('useGetInitialValues', () => {
 
   it.each([
     { saved: {}, environment: undefined, expected: { id: 1, name: 'Production' } },
-    { saved: { scm_branch: 'fix' }, environment: undefined, expected: undefined },
+    {
+      saved: { scm_branch: 'fix' },
+      environment: undefined,
+      expected: { id: 1, name: 'Production' },
+    },
     {
       saved: {},
       environment: { id: 2, name: 'Staging' },

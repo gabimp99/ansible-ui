@@ -6,6 +6,7 @@ import {
   useModifiedColumn,
   useNameColumn,
 } from '@ansible/common-ui/columns';
+import { Label } from '@patternfly/react-core';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
@@ -38,6 +39,15 @@ export function useProjectEnvironmentsColumns(options?: {
     () => [
       idColumn,
       nameColumn,
+      {
+        id: 'missing-resources',
+        header: t('Status'),
+        cell: (environment) =>
+          environment.missing_resources ? (
+            <Label status="danger">{t('Missing resources')}</Label>
+          ) : null,
+        value: (environment) => (environment.missing_resources ? true : undefined),
+      },
       descriptionColumn,
       {
         id: 'scm-branch',
@@ -45,6 +55,20 @@ export function useProjectEnvironmentsColumns(options?: {
         type: 'text',
         value: (environment) => environment.scm_branch,
         sort: disableSort ? undefined : 'scm_branch',
+      },
+      {
+        id: 'inventory',
+        header: t('Inventory'),
+        type: 'text',
+        value: (environment) => environment.summary_fields?.inventory?.name,
+        sort: disableSort ? undefined : 'inventory__name',
+      },
+      {
+        id: 'credentials',
+        header: t('Credentials'),
+        type: 'labels',
+        value: (environment) =>
+          environment.summary_fields?.credentials?.map((credential) => credential.name),
       },
       createdColumn,
       modifiedColumn,

@@ -617,10 +617,10 @@ describe('TemplateLaunchWizard', () => {
 
     it.each([
       {
-        name: 'the default environment instead of the branch',
+        name: 'the default environment and its branch',
         config: { ask_project_environment_on_launch: true, ask_scm_branch_on_launch: true },
         environment: { id: 5, name: 'Staging' },
-        expected: { project_environment: 5 },
+        expected: { project_environment: 5, scm_branch: '' },
       },
       {
         name: 'the branch if there is no environment',
@@ -629,10 +629,10 @@ describe('TemplateLaunchWizard', () => {
         expected: { scm_branch: 'main' },
       },
       {
-        name: 'the branch if the environment is not prompted',
+        name: 'the branch of the environment if it is not prompted',
         config: { ask_scm_branch_on_launch: true },
         environment: { id: 5, name: 'Staging' },
-        expected: { scm_branch: 'main' },
+        expected: { scm_branch: '' },
       },
     ])(
       'should launch with $name',
@@ -680,7 +680,6 @@ describe('TemplateLaunchWizard', () => {
         const { project_environment, scm_branch } = payload;
         expect({ project_environment, scm_branch }).toEqual({
           project_environment: undefined,
-          scm_branch: undefined,
           ...expected,
         });
       }

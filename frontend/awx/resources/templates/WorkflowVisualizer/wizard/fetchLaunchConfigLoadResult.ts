@@ -1,6 +1,7 @@
 import { requestGet } from '@ansible/common-ui/crud/Data';
 import { awxAPI } from '../../../../common/api/awx-utils';
 import type { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
+import { getSavedLaunchConfig } from '../../../projects/environments/projectEnvironmentUtils';
 import { RESOURCE_TYPE } from '../constants';
 import type { AllResources } from '../types';
 import { getResourceURL, shouldHideOtherStep } from './helpers';
@@ -9,7 +10,8 @@ import type { LaunchConfigLoadResult } from './launchConfigLoad';
 /** Fetches resource + launch config for workflow node wizards (no step-data side effects). */
 export async function fetchLaunchConfigLoadResult(
   nodeType: string,
-  resourceId: number
+  resourceId: number,
+  environmentId?: number | null
 ): Promise<LaunchConfigLoadResult | undefined> {
   if (!resourceId) {
     return undefined;
@@ -25,9 +27,7 @@ export async function fetchLaunchConfigLoadResult(
 
   const launchConfigResults =
     nodeType === RESOURCE_TYPE.job
-      ? await requestGet<LaunchConfiguration>(
-          awxAPI`/job_templates/${resourceId.toString()}/launch/`
-        )
+      ? await getSavedLaunchConfig(resourceId, environmentId)
       : await requestGet<LaunchConfiguration>(
           awxAPI`/workflow_job_templates/${resourceId.toString()}/launch/`
         );
