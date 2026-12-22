@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { AwxError } from '../../../common/AwxError';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { getResourceURL } from '../../../resources/templates/WorkflowVisualizer/wizard/helpers';
+import { formatProjectEnvironment } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { PromptReviewDetails } from '../../../resources/templates/WorkflowVisualizer/wizard/PromptReviewDetails';
 import { RulesList } from '../components/RulesList';
 import { TimezoneToggle } from '../SchedulePage/TimezoneToggle';
@@ -98,6 +99,11 @@ export function ScheduleReviewStep() {
 
           <PageDetail label={t('Local time zone')}>{timezone}</PageDetail>
           <PageDetail label={t('Days of data to keep')}>{schedule_days_to_keep}</PageDetail>
+          {!hasPromptDetails && resource && 'project_environment' in resource && (
+            <PageDetail label={t('Project environment')}>
+              {formatProjectEnvironment(resource.summary_fields.project_environment)}
+            </PageDetail>
+          )}
           {!hasPromptDetails && (
             <PageDetail label={t('Source control branch')}>
               {resource && 'scm_branch' in resource ? resource.scm_branch : undefined}

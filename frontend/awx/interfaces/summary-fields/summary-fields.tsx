@@ -118,6 +118,13 @@ export interface SummaryFieldProject {
   allow_override: boolean;
 }
 
+export interface SummaryFieldProjectEnvironment {
+  id: number;
+  name: string;
+  description?: string;
+  scm_branch: string;
+}
+
 export interface JobSummaryFields {
   organization?: SummaryFieldsOrganization;
   inventory?: {
@@ -143,6 +150,7 @@ export interface JobSummaryFields {
     scm_type: string;
     allow_override: boolean;
   };
+  project_environment?: SummaryFieldProjectEnvironment;
   project_update?: {
     id: number;
     name: string;

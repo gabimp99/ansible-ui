@@ -14,6 +14,8 @@ import type { Survey } from '../../../../interfaces/Survey';
 import type { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
+import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
+import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
 import { CredentialDetail } from '../../TemplatePage/steps/TemplateLaunchReviewStep';
 import type { WizardFormValues } from '../types';
 import { processSurvey } from './helpers';
@@ -62,6 +64,11 @@ export function PromptReviewDetails() {
     timeout,
     verbosity,
   } = prompt || {};
+
+  const projectEnvironmentId =
+    template?.type === 'job_template'
+      ? getEffectiveProjectEnvironmentId(prompt, template)
+      : undefined;
 
   const { data: surveyConfig } = useGet<Survey>(getSurveySpecUrl(template));
   const { data: ee } = useGetItem<ExecutionEnvironment>(
@@ -137,7 +144,17 @@ export function PromptReviewDetails() {
           {ee?.name}
         </Link>
       </PageDetail>
-      <PageDetail label={t('Source control branch')}>{scm_branch}</PageDetail>
+      {template.type === 'job_template' && (
+        <PageDetail label={t('Project environment')} isEmpty={!projectEnvironmentId}>
+          <ProjectEnvironmentText
+            id={projectEnvironmentId}
+            templateDefault={template.summary_fields?.project_environment}
+          />
+        </PageDetail>
+      )}
+      <PageDetail label={t('Source control branch')} isEmpty={Boolean(projectEnvironmentId)}>
+        {scm_branch}
+      </PageDetail>
       {template.type === 'job_template' && (
         <PageDetail label={t('Playbook')}>{template?.playbook}</PageDetail>
       )}

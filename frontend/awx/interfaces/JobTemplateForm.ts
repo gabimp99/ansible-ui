@@ -60,6 +60,7 @@ export interface JobTemplateCreate {
   ask_labels_on_launch: boolean;
   ask_limit_on_launch: boolean;
   ask_scm_branch_on_launch: boolean;
+  ask_project_environment_on_launch?: boolean;
   ask_skip_tags_on_launch: boolean;
   ask_tags_on_launch: boolean;
   ask_timeout_on_launch: boolean;
@@ -80,6 +81,7 @@ export interface JobTemplateCreate {
   playbook: string;
   prevent_instance_group_fallback: boolean;
   project: number;
+  project_environment?: number | null;
   scm_branch: string;
   skip_tags: string | null;
   survey_enabled?: boolean;

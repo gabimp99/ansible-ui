@@ -7,6 +7,7 @@ const NULLABLE_PROMPT_FIELDS = [
   'job_tags',
   'job_type',
   'limit',
+  'project_environment',
   'scm_branch',
   'skip_tags',
   'timeout',

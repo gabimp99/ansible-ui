@@ -29,6 +29,7 @@ import { UnifiedJob } from '../../../interfaces/UnifiedJob';
 import { WorkflowJobTemplate } from '../../../interfaces/WorkflowJobTemplate';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { useGetJobOutputUrl } from '../../../views/jobs/useGetJobOutputUrl';
+import { getInitialProjectEnvironment } from '../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../JobTemplateFormHelpers';
 import { PromptFormValues } from '../WorkflowVisualizer/types';
 import { NodePromptsStep as PromptStep } from '../WorkflowVisualizer/wizard/NodePromptsStep';
@@ -42,6 +43,7 @@ export const formFieldToLaunchConfig = {
   credentials: 'ask_credential_on_launch',
   execution_environment: 'ask_execution_environment_on_launch',
   instance_groups: 'ask_instance_groups_on_launch',
+  project_environment: 'ask_project_environment_on_launch',
   scm_branch: 'ask_scm_branch_on_launch',
   forks: 'ask_forks_on_launch',
   diff_mode: 'ask_diff_mode_on_launch',
@@ -77,6 +79,7 @@ interface LaunchPayload {
   job_type: string;
   labels: number[];
   limit: string;
+  project_environment: number;
   scm_branch: string;
   skip_tags: string;
   timeout: number;
@@ -158,7 +161,12 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
           setValue('job_tags', prompt.job_tags?.map((tag) => tag.name).join(','));
           setValue('job_type', prompt.job_type);
           setValue('limit', prompt.limit);
-          setValue('scm_branch', prompt.scm_branch);
+          // The API accepts an environment or a branch, not both
+          if (prompt.project_environment?.id) {
+            setValue('project_environment', prompt.project_environment.id);
+          } else {
+            setValue('scm_branch', prompt.scm_branch);
+          }
           setValue('skip_tags', prompt.skip_tags?.map((tag) => tag.name).join(','));
           setValue('timeout', prompt.timeout);
           setValue('verbosity', prompt.verbosity);
@@ -265,6 +273,7 @@ export function LaunchWizard({
         execution_environment: defaults.execution_environment,
         instance_groups: defaults.instance_groups,
         diff_mode: defaults.diff_mode,
+        project_environment: getInitialProjectEnvironment(config),
         scm_branch: defaults.scm_branch,
         extra_vars: defaults.extra_vars,
         forks: defaults.forks,

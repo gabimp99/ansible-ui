@@ -14,6 +14,11 @@ import { Projects } from '../../resources/projects/Projects';
 import { AwxProjectAddUsers } from '../../resources/projects/components/AwxProjectAddUsers';
 import { AwxProjectAssignTeams } from '../../resources/projects/components/AwxProjectAssignTeams';
 import { AwxProjectManageUsers } from '../../resources/projects/components/AwxProjectManageUsers';
+import {
+  CreateProjectEnvironment,
+  EditProjectEnvironment,
+} from '../../resources/projects/environments/ProjectEnvironmentForm';
+import { ProjectEnvironments } from '../../resources/projects/environments/ProjectEnvironments';
 import { ScheduleDetails } from '../../views/schedules/SchedulePage/ScheduleDetails';
 import { SchedulePage } from '../../views/schedules/SchedulePage/SchedulePage';
 import { SchedulesList } from '../../views/schedules/SchedulesList';
@@ -38,6 +43,16 @@ export function useAwxProjectRoutes() {
           id: AwxRoute.EditProject,
           path: ':id/edit',
           element: <EditProject />,
+        },
+        {
+          id: AwxRoute.CreateProjectEnvironment,
+          path: ':id/environments/create',
+          element: <CreateProjectEnvironment />,
+        },
+        {
+          id: AwxRoute.EditProjectEnvironment,
+          path: ':id/environments/:environment_id/edit',
+          element: <EditProjectEnvironment />,
         },
         {
           id: AwxRoute.ProjectScheduleCreate,
@@ -88,6 +103,11 @@ export function useAwxProjectRoutes() {
           element: <ProjectPage />,
           children: [
             { id: AwxRoute.ProjectDetails, path: 'details', element: <ProjectDetails /> },
+            {
+              id: AwxRoute.ProjectEnvironments,
+              path: 'environments',
+              element: <ProjectEnvironments />,
+            },
             {
               id: AwxRoute.ProjectJobTemplates,
               path: 'job-templates',

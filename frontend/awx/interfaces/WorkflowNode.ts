@@ -1,5 +1,8 @@
 import { ExecutionEnvironment } from './ExecutionEnvironment';
-import { SummaryFieldInventory } from './summary-fields/summary-fields';
+import {
+  SummaryFieldInventory,
+  SummaryFieldProjectEnvironment,
+} from './summary-fields/summary-fields';
 
 export interface WorkflowNode {
   id: number;
@@ -51,6 +54,7 @@ export interface WorkflowNode {
     };
     inventory: SummaryFieldInventory;
     execution_environment: ExecutionEnvironment;
+    project_environment?: SummaryFieldProjectEnvironment;
   };
   created: string;
   modified: string;
@@ -60,6 +64,7 @@ export interface WorkflowNode {
   };
   inventory: null;
   scm_branch: null;
+  project_environment?: number | null;
   job_type: null;
   job_tags: null;
   skip_tags: null;

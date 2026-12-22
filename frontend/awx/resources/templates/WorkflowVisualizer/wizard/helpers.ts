@@ -149,6 +149,7 @@ export function shouldHideOtherStep(launchData: LaunchConfiguration) {
     launchData.ask_job_type_on_launch ||
     launchData.ask_labels_on_launch ||
     launchData.ask_limit_on_launch ||
+    launchData.ask_project_environment_on_launch ||
     launchData.ask_scm_branch_on_launch ||
     launchData.ask_skip_tags_on_launch ||
     launchData.ask_tags_on_launch ||

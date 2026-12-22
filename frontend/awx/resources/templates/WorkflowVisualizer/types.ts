@@ -108,7 +108,7 @@ export interface NodeResource {
   timeout?: number;
   type?: string;
   inventory?: number;
-  project?: number;
+  project?: number | null;
   ask_inventory_on_launch?: boolean;
   summary_fields?: { inventory: { kind: string } };
 }
@@ -142,6 +142,8 @@ export interface PromptFormValues {
   job_type: string;
   labels: { name: string; id: number }[];
   limit: string;
+  /** The id is null after the selection is cleared. */
+  project_environment?: { id: number | null; name?: string } | null;
   scm_branch: string;
   skip_tags: { name: string }[];
   timeout: number;

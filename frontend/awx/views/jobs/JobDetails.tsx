@@ -34,6 +34,9 @@ export function JobDetails() {
   return (
     <PageDetails>
       <PageDetailsFromColumns columns={columns} item={job as UnifiedJob} />
+      <PageDetail label={t('Project environment')}>
+        {job.summary_fields.project_environment?.name}
+      </PageDetail>
       <PageDetail label={t('Source control branch')}>{job.scm_branch}</PageDetail>
       <PageDetail isEmpty={!job.playbook} label={t('Playbook')}>
         {job.playbook}

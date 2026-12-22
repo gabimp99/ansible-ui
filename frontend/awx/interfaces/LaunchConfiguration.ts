@@ -14,6 +14,8 @@ export interface LaunchConfiguration {
   can_start_without_user_input: boolean;
   passwords_needed_to_start: string[];
   ask_scm_branch_on_launch: boolean;
+  /** Only job templates have environments, workflow job templates do not send it. */
+  ask_project_environment_on_launch?: boolean;
   ask_variables_on_launch: boolean;
   ask_tags_on_launch: boolean;
   ask_diff_mode_on_launch: boolean;
@@ -48,6 +50,7 @@ export interface LaunchConfiguration {
     limit: string;
     labels: { id: number; name: string }[];
     scm_branch: string;
+    project_environment?: { id: number; name: string } | Record<string, never>;
     job_tags: string;
     skip_tags: string;
     extra_vars: string;

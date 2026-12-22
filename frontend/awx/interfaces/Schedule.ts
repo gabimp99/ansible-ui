@@ -1,5 +1,9 @@
 import { Schedule as SwaggerSchedule } from './generated-from-swagger/api';
-import { SummaryFieldInventory, SummaryFieldsByUser } from './summary-fields/summary-fields';
+import {
+  SummaryFieldInventory,
+  SummaryFieldProjectEnvironment,
+  SummaryFieldsByUser,
+} from './summary-fields/summary-fields';
 
 export interface Schedule
   extends Omit<
@@ -41,6 +45,7 @@ export interface Schedule
     created_by: SummaryFieldsByUser;
     modified_by: SummaryFieldsByUser;
     inventory?: SummaryFieldInventory;
+    project_environment?: SummaryFieldProjectEnvironment;
     execution_environment?: { id: number; name: string; image: string; description: string };
   };
   extra_data: {

@@ -1,3 +1,4 @@
+import { PageDialogProvider } from '@ansible/ansible-ui-framework';
 import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -874,6 +875,90 @@ describe('TemplateForm - EditJobTemplate', () => {
       });
     }
   );
+});
+
+describe('TemplateForm - project environment', () => {
+  const projects = [
+    { id: 1, name: 'Demo Project', scm_type: 'git', allow_override: true },
+    { id: 2, name: 'Other Project', scm_type: 'git', allow_override: true },
+  ];
+
+  async function editTemplate(fields: object) {
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      http.get(awxAPI`/projects/`, () =>
+        HttpResponse.json({ count: projects.length, results: projects })
+      ),
+      ...projects.map((project) =>
+        http.get(
+          ({ request }) =>
+            new URL(request.url).pathname.replace(/\/$/, '').endsWith(`/projects/${project.id}`),
+          () => HttpResponse.json(project)
+        )
+      ),
+      http.get(awxAPI`/project_environments/5/`, () =>
+        HttpResponse.json({ id: 5, name: 'Staging', scm_branch: 'develop' })
+      ),
+      http.get(awxAPI`/job_templates/42/`, () =>
+        HttpResponse.json({ ...mockJobTemplate, ...fields })
+      ),
+      http.patch(awxAPI`/job_templates/42/`, async ({ request }) => {
+        saved.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(mockJobTemplate);
+      })
+    );
+    render(
+      <MemoryRouter initialEntries={['/templates/job_template/42/edit']}>
+        <PageDialogProvider>
+          <Routes>
+            <Route path="/templates/job_template/:id/edit" element={<EditJobTemplate />} />
+          </Routes>
+        </PageDialogProvider>
+      </MemoryRouter>
+    );
+    const branch = await screen.findByRole(
+      'textbox',
+      { name: /Source control branch/ },
+      { timeout: 10000 }
+    );
+    return { branch, saved, user: userEvent.setup() };
+  }
+
+  it(
+    'should save the environment and the prompt, without a branch',
+    { timeout: 30000 },
+    async () => {
+      const { branch, saved, user } = await editTemplate({ project_environment: 5 });
+      expect(await screen.findByText('Staging')).toBeInTheDocument();
+      expect(branch).toBeDisabled();
+      await user.click(screen.getByTestId('ask_project_environment_on_launch'));
+      await user.click(screen.getByRole('button', { name: /save job template/i }));
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0]).toMatchObject({
+        project_environment: 5,
+        ask_project_environment_on_launch: true,
+        scm_branch: '',
+      });
+    }
+  );
+
+  it('should keep the branch if there is no environment', { timeout: 30000 }, async () => {
+    const { branch, saved, user } = await editTemplate({ scm_branch: 'main' });
+    expect(branch).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /save job template/i }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ project_environment: null, scm_branch: 'main' });
+  });
+
+  it('should clear the environment when the project changes', { timeout: 30000 }, async () => {
+    const { branch, user } = await editTemplate({ project_environment: 5 });
+    expect(await screen.findByText('Staging')).toBeInTheDocument();
+    await user.click(screen.getByTestId('project-select'));
+    await user.click(await screen.findByRole('option', { name: /Other Project/ }));
+    expect(await screen.findByText('Select project environment')).toBeInTheDocument();
+    expect(screen.queryByText('Staging')).not.toBeInTheDocument();
+    expect(branch).toBeEnabled();
+  });
 });
 
 describe('TemplateForm - CreateJobTemplate cancel', () => {

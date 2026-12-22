@@ -20,6 +20,7 @@ import { useVerbosityString } from '../../../common/useVerbosityString';
 import { InstanceGroup } from '../../../interfaces/InstanceGroup';
 import { JobTemplate } from '../../../interfaces/JobTemplate';
 import { AwxRoute } from '../../../main/AwxRoutes';
+import { formatProjectEnvironment } from '../../projects/environments/projectEnvironmentUtils';
 import { WebhookService } from '../components/WebhookService';
 
 const DangerText = styled.span`
@@ -151,6 +152,14 @@ export function TemplateDetails(props: { templateId?: string; disableScroll?: bo
         >
           {summaryFields.resolved_environment?.name}
         </Link>
+      </PageDetail>
+      <PageDetail
+        label={t('Project environment')}
+        helpText={t(
+          'Named branch, tag or commit of the project that jobs run by default. Environments are defined in the project.'
+        )}
+      >
+        {formatProjectEnvironment(summaryFields.project_environment)}
       </PageDetail>
       <PageDetail label={t('Source control branch')}>{template.scm_branch}</PageDetail>
       <PageDetail

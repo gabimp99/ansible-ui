@@ -88,6 +88,7 @@ export type BaseSchedulePayload = {
 
 export type ScheduleAccessoriesPayload = BaseSchedulePayload & {
   inventory?: number;
+  project_environment?: number | null;
   scm_branch?: string;
   job_type?: string;
   job_tags?: string;

@@ -2030,6 +2030,57 @@ describe('useSaveVisualizer', () => {
     expect(payload).toHaveProperty('limit', null);
   });
 
+  test.each([
+    { id: '42', isNew: false },
+    { id: 'unsavedNode-env', isNew: true },
+  ])('should replace the branch with the selected environment on node $id', async (testCase) => {
+    const graphNode = makeGraphNode({
+      id: testCase.id,
+      visible: true,
+      modified: !testCase.isNew,
+      nodeData: {
+        resource: {
+          id: 42,
+          identifier: 'test-node',
+          all_parents_must_converge: false,
+          extra_data: {},
+          always_nodes: [],
+          failure_nodes: [],
+          success_nodes: [],
+          summary_fields: {
+            unified_job_template: {
+              id: 1,
+              name: 'Test Template',
+              unified_job_type: RESOURCE_TYPE.job,
+            },
+          },
+        },
+        launch_data: {
+          project_environment: { id: 9 },
+          scm_branch: 'main',
+          original: {
+            launch_config: {
+              ask_project_environment_on_launch: true,
+              ask_scm_branch_on_launch: true,
+              defaults: { credentials: [] },
+            },
+            labels: [],
+            instance_groups: [],
+            credentials: [],
+          },
+        },
+        survey_data: undefined,
+      } as unknown as Partial<GraphNodeData>,
+    });
+    mockGraphNodes = [graphNode];
+    const { result } = renderHook(() => useSaveVisualizer('123'));
+    await result.current();
+
+    const calls = (testCase.isNew ? mockPostFn : mockPatchFn).mock.calls as unknown[][];
+    const payload = calls.find((call) => String(call[0]).match(/workflow.*nodes\//))?.[1];
+    expect(payload).toMatchObject({ project_environment: 9, scm_branch: null });
+  });
+
   test('should not send cleared scm_branch when ask_scm_branch_on_launch is false on an existing node', async () => {
     const editedNode = makeGraphNode({
       id: '42',

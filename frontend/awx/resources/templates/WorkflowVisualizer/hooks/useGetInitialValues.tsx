@@ -11,6 +11,7 @@ import type { Label } from '../../../../interfaces/Label';
 import type { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
 import type { Survey } from '../../../../interfaces/Survey';
 import type { WorkflowNode } from '../../../../interfaces/WorkflowNode';
+import { getInitialProjectEnvironment } from '../../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { RESOURCE_TYPE } from '../constants';
 import { EdgeStatus, GraphNode, NodeResource, PromptFormValues, WizardFormValues } from '../types';
@@ -261,6 +262,12 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
         ),
         labels: prompt?.labels ?? (nodeLabels || []),
         limit: resolvePromptField(defaults?.limit, prompt?.limit, templateDefaults?.limit ?? ''),
+        project_environment:
+          prompt?.project_environment ??
+          getInitialProjectEnvironment(launch, {
+            project_environment: defaults?.summary_fields?.project_environment,
+            scm_branch: prompt?.scm_branch ?? defaults?.scm_branch,
+          }),
         scm_branch: resolvePromptField(
           defaults?.scm_branch,
           prompt?.scm_branch,

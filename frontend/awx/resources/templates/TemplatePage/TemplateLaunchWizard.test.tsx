@@ -615,6 +615,77 @@ describe('TemplateLaunchWizard', () => {
       }
     );
 
+    it.each([
+      {
+        name: 'the default environment instead of the branch',
+        config: { ask_project_environment_on_launch: true, ask_scm_branch_on_launch: true },
+        environment: { id: 5, name: 'Staging' },
+        expected: { project_environment: 5 },
+      },
+      {
+        name: 'the branch if there is no environment',
+        config: { ask_project_environment_on_launch: true, ask_scm_branch_on_launch: true },
+        environment: {} as Record<string, never>,
+        expected: { scm_branch: 'main' },
+      },
+      {
+        name: 'the branch if the environment is not prompted',
+        config: { ask_scm_branch_on_launch: true },
+        environment: { id: 5, name: 'Staging' },
+        expected: { scm_branch: 'main' },
+      },
+    ])(
+      'should launch with $name',
+      { timeout: 15000 },
+      async ({ config, environment, expected }) => {
+        let payload: Record<string, unknown> = {};
+        server.use(
+          http.get(awxAPI`/job_templates/1/`, () =>
+            HttpResponse.json({ ...mockTemplate, ...config, project: 7 })
+          ),
+          http.get(awxAPI`/project_environments/5/`, () =>
+            HttpResponse.json({ id: 5, name: 'Staging', scm_branch: 'develop' })
+          ),
+          http.get(awxAPI`/job_templates/1/launch/`, () =>
+            HttpResponse.json(
+              makeConfig({
+                ...config,
+                defaults: { ...baseDefaults, scm_branch: 'main', project_environment: environment },
+              })
+            )
+          ),
+          http.post(awxAPI`/job_templates/1/launch/`, async ({ request }) => {
+            payload = (await request.json()) as Record<string, unknown>;
+            return HttpResponse.json({ id: 100, type: 'job' });
+          })
+        );
+        const user = userEvent.setup();
+        render(
+          <MemoryRouter initialEntries={['/job-templates/1/launch']}>
+            <Routes>
+              <Route
+                path="/job-templates/:id/launch"
+                element={<LaunchTemplate jobType="job_templates" />}
+              />
+            </Routes>
+          </MemoryRouter>
+        );
+        await user.click(await screen.findByTestId('Submit'));
+        if ('project_environment' in expected) {
+          expect(await screen.findByText('Staging (develop)')).toBeInTheDocument();
+        }
+        await user.click(await screen.findByTestId('wizard-next'));
+
+        await waitFor(() => expect(payload).toMatchObject(expected));
+        const { project_environment, scm_branch } = payload;
+        expect({ project_environment, scm_branch }).toEqual({
+          project_environment: undefined,
+          scm_branch: undefined,
+          ...expected,
+        });
+      }
+    );
+
     it(
       'should include labels in the launch payload when labelPayload is non-empty',
       { timeout: 15000 },

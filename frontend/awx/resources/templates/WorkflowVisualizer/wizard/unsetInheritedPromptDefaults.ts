@@ -17,7 +17,7 @@ type InheritedScalarPromptField = (typeof INHERITED_SCALAR_PROMPT_FIELDS)[number
 /** API workflow node scalar prompts: null means inherit; a set value is an explicit override. */
 export type ResourcePromptSnapshot = Partial<{
   [K in InheritedScalarPromptField]: PromptFormValues[K] | null;
-}>;
+}> & { project_environment?: number | null };
 
 /**
  * Removes prompt fields that only reflect job-template launch defaults in the UI.
@@ -48,5 +48,13 @@ export function unsetInheritedPromptDefaults(
     if (effectivePrompt[key] === templateDefault) {
       delete effectivePrompt[key];
     }
+  }
+
+  if (
+    resourceNode.project_environment === null &&
+    effectivePrompt.project_environment?.id &&
+    effectivePrompt.project_environment.id === defaults.project_environment?.id
+  ) {
+    delete effectivePrompt.project_environment;
   }
 }

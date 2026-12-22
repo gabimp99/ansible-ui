@@ -76,6 +76,7 @@ export function EditJobTemplate() {
       webhook_credential: values.webhook_credential || null,
       webhook_service: isWebhookEnabled ? values.webhook_service : null,
       host_config_key: isProvisioningCallbackEnabled ? host_config_key : null,
+      ...getSourceFields(values),
     };
 
     // Filter out null optional fields before API call
@@ -155,6 +156,7 @@ export function CreateJobTemplate() {
       job_tags: stringifyTags(values.job_tags) === '' ? null : stringifyTags(values.job_tags),
       skip_tags: stringifyTags(values.skip_tags) === '' ? null : stringifyTags(values.skip_tags),
       webhook_credential: values.webhook_credential || null,
+      ...getSourceFields(values),
     };
 
     // Filter out null optional fields before API call
@@ -280,6 +282,19 @@ function isEqual(array1: InstanceGroup[], array2: InstanceGroup[]) {
     array1.length === array2.length &&
     array1.every((element, index) => element.id === array2[index].id)
   );
+}
+
+/**
+ * The environment fields are not in the form values if the selected project does not support
+ * environments, so they are sent explicitly to clear what was saved before. A branch can not be
+ * saved along with an environment.
+ */
+function getSourceFields(values: JobTemplateForm) {
+  return {
+    ask_project_environment_on_launch: values.ask_project_environment_on_launch ?? false,
+    project_environment: values.project_environment ?? null,
+    scm_branch: values.project_environment ? '' : values.scm_branch,
+  };
 }
 
 /**

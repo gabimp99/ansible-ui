@@ -66,4 +66,19 @@ describe('unsetInheritedPromptDefaults', () => {
 
     expect(effectivePrompt).toEqual({ forks: 0 });
   });
+
+  it('should omit the environment only if it is the default and the node had no override', () => {
+    const config = {
+      defaults: { project_environment: { id: 1, name: 'Production' } },
+    } as LaunchConfiguration;
+    const unset = (id: number, saved: number | null) => {
+      const effectivePrompt = { project_environment: { id } };
+      unsetInheritedPromptDefaults(effectivePrompt, config, { project_environment: saved });
+      return effectivePrompt;
+    };
+
+    expect(unset(1, null)).toEqual({});
+    expect(unset(2, null)).toEqual({ project_environment: { id: 2 } });
+    expect(unset(1, 1)).toEqual({ project_environment: { id: 1 } });
+  });
 });

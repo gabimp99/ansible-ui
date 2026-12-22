@@ -29,20 +29,39 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+function renderPage() {
+  render(
+    <MemoryRouter initialEntries={['/projects/1']}>
+      <AwxActiveUserProvider disabled>
+        <Routes>
+          <Route path="/projects/:id" element={<ProjectPage />} />
+        </Routes>
+      </AwxActiveUserProvider>
+    </MemoryRouter>
+  );
+}
+
 describe('ProjectPage', () => {
   it('should display project name in page header', async () => {
-    render(
-      <MemoryRouter initialEntries={['/projects/1']}>
-        <AwxActiveUserProvider disabled>
-          <Routes>
-            <Route path="/projects/:id" element={<ProjectPage />} />
-          </Routes>
-        </AwxActiveUserProvider>
-      </MemoryRouter>
-    );
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByTestId('page-title')).toHaveTextContent('Test Project');
     });
+  });
+
+  it.each([
+    ['git', true],
+    ['archive', false],
+  ])('should show the environments tab for %s projects: %s', async (scm_type, isShown) => {
+    server.use(
+      http.get(
+        ({ request }) => new URL(request.url).pathname.endsWith('/projects/1/'),
+        () => HttpResponse.json({ ...mockProject, scm_type })
+      )
+    );
+    renderPage();
+    expect(await screen.findByRole('tab', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('tab', { name: 'Environments' })).toHaveLength(isShown ? 1 : 0);
   });
 });

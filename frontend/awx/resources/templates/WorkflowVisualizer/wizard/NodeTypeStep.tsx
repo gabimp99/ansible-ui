@@ -33,6 +33,7 @@ import { ActionsResponse, OptionsResponse } from '../../../../interfaces/Options
 import type { SystemJobTemplate } from '../../../../interfaces/SystemJobTemplate';
 import { PageFormInventorySourceSelect } from '../../../inventories/components/PageFormInventorySourceSelect';
 import { PageFormProjectSelect } from '../../../projects/components/PageFormProjectSelect';
+import { getInitialProjectEnvironment } from '../../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { PageFormJobTemplateSelect } from '../../components/PageFormJobTemplateSelect';
 import { RESOURCE_TYPE } from '../constants';
@@ -147,6 +148,7 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
                   job_tags: [],
                   extra_vars: '',
                   inventory: null,
+                  project_environment: null,
                 },
               },
             };
@@ -176,6 +178,7 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
       launchConfigValue = {
         ...defaults,
         execution_environment: defaults.execution_environment,
+        project_environment: getInitialProjectEnvironment(launchConfigResults),
         inventory: inventory?.id ? inventory : null,
         instance_groups: templateInstanceGroups,
         job_tags: parseStringToTagArray(job_tags || ''),
@@ -237,6 +240,11 @@ export function NodeTypeStep(props: Readonly<{ hasSourceNode?: boolean }>) {
                 diff_mode: prompts?.diff_mode ?? launchConfigValue?.diff_mode,
                 forks: prompts?.forks ?? launchConfigValue?.forks,
                 limit: prompts?.limit ?? launchConfigValue?.limit,
+                // Keep the prompt if it is there but empty: it was cleared, or the node has a branch
+                project_environment:
+                  prompts && 'project_environment' in prompts
+                    ? prompts.project_environment
+                    : launchConfigValue.project_environment,
                 scm_branch: prompts?.scm_branch ?? launchConfigValue?.scm_branch,
                 verbosity: prompts?.verbosity ?? launchConfigValue?.verbosity,
                 job_slice_count: prompts?.job_slice_count ?? launchConfigValue?.job_slice_count,

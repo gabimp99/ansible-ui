@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { awxAPI } from '../../../common/api/awx-utils';
 import type { JobTemplate } from '../../../interfaces/JobTemplate';
+import type { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
 import type { UnifiedJob } from '../../../interfaces/UnifiedJob';
 import type { WorkflowJobTemplate } from '../../../interfaces/WorkflowJobTemplate';
 import type { JobLaunch, WorkflowJobLaunch } from '../../../interfaces/generated-from-swagger/api';
@@ -12,7 +13,9 @@ import { AwxRoute } from '../../../main/AwxRoutes';
 import { useGetJobOutputUrl } from '../../../views/jobs/useGetJobOutputUrl';
 
 type Template = JobTemplate | WorkflowJobTemplate;
-type TemplateLaunch = JobLaunch & WorkflowJobLaunch;
+type TemplateLaunch = JobLaunch &
+  WorkflowJobLaunch &
+  Pick<LaunchConfiguration, 'ask_project_environment_on_launch'>;
 
 export function useLaunchTemplate() {
   const { t } = useTranslation();
@@ -68,6 +71,7 @@ export function canLaunchWithoutPrompt(launchData: TemplateLaunch) {
     !launchData.ask_job_type_on_launch &&
     !launchData.ask_labels_on_launch &&
     !launchData.ask_limit_on_launch &&
+    !launchData.ask_project_environment_on_launch &&
     !launchData.ask_scm_branch_on_launch &&
     !launchData.ask_skip_tags_on_launch &&
     !launchData.ask_tags_on_launch &&

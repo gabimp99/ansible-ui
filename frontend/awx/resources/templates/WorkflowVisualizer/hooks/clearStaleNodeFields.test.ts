@@ -14,6 +14,7 @@ describe('clearStaleNodeFields', () => {
     expect(payload.job_tags).toBeNull();
     expect(payload.job_type).toBeNull();
     expect(payload.limit).toBeNull();
+    expect(payload.project_environment).toBeNull();
     expect(payload.scm_branch).toBeNull();
     expect(payload.skip_tags).toBeNull();
     expect(payload.timeout).toBeNull();

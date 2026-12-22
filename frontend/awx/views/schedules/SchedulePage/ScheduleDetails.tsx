@@ -24,6 +24,7 @@ import { JobTemplate } from '../../../interfaces/JobTemplate';
 import { WorkflowJobTemplate } from '../../../interfaces/WorkflowJobTemplate';
 import { Schedule } from '../../../interfaces/Schedule';
 import { AwxRoute } from '../../../main/AwxRoutes';
+import { formatProjectEnvironment } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../../resources/templates/JobTemplateFormHelpers';
 import { RulesList } from '../components/RulesList';
 import { ScheduleSummary } from '../components/ScheduleSummary';
@@ -86,6 +87,12 @@ export function ScheduleDetails(props: { isSystemJobTemplateSchedule?: boolean }
     rule: dtstart ? `${dtstart}\n${exruleLine}` : exruleLine,
     id: i,
   }));
+  // Same precedence as the API: a branch in the schedule replaces the environment of the template
+  const projectEnvironment =
+    schedule.summary_fields.project_environment ??
+    (template?.type === 'job_template' && !schedule.scm_branch
+      ? template.summary_fields.project_environment
+      : undefined);
   return (
     <>
       <PageDetails numberOfColumns="multiple">
@@ -140,7 +147,10 @@ export function ScheduleDetails(props: { isSystemJobTemplateSchedule?: boolean }
         <PageDetail label={t('Execution Envionment')}>
           {schedule.summary_fields.execution_environment?.name}
         </PageDetail>
-        <PageDetail label={t('Source control branch')}>
+        <PageDetail label={t('Project environment')}>
+          {formatProjectEnvironment(projectEnvironment)}
+        </PageDetail>
+        <PageDetail label={t('Source control branch')} isEmpty={Boolean(projectEnvironment)}>
           {schedule.scm_branch || template?.scm_branch}
         </PageDetail>
         <PageDetail label={t('Job type')}>{schedule.job_type}</PageDetail>

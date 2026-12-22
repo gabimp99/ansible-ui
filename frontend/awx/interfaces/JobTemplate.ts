@@ -1,7 +1,10 @@
 import { JobTemplate as SwaggerJobTemplate } from './generated-from-swagger/api';
 import { Label } from './Label';
 import { Project } from './Project';
-import { SummaryFieldCredential } from './summary-fields/summary-fields';
+import {
+  SummaryFieldCredential,
+  SummaryFieldProjectEnvironment,
+} from './summary-fields/summary-fields';
 
 export interface RecentJob {
   id: number;
@@ -60,6 +63,7 @@ export interface JobTemplate
   ask_variables_on_launch: boolean;
   ask_verbosity_on_launch: boolean;
   ask_scm_branch_on_launch: boolean;
+  ask_project_environment_on_launch?: boolean;
   ask_skip_tags_on_launch: boolean;
   ask_timeout_on_launch: boolean;
   ask_tags_on_launch: boolean;
@@ -146,6 +150,7 @@ export interface JobTemplate
       kind: string;
     };
     project: Pick<Project, 'id' | 'name'>;
+    project_environment?: SummaryFieldProjectEnvironment;
     execution_environment?: { id: number; name: string };
     last_job: {
       id: number;
@@ -217,5 +222,6 @@ export interface JobTemplate
   webhook_key: string;
   webhook_service: 'github' | 'gitlab' | 'bitbucket_dc';
   project: number | null;
+  project_environment?: number | null;
   opa_query_path?: string;
 }

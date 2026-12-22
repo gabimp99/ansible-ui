@@ -23,6 +23,8 @@ import { JobTemplateForm } from '../../interfaces/JobTemplateForm';
 import { Project } from '../../interfaces/Project';
 import { PageFormInventorySelect } from '../inventories/components/PageFormInventorySelect';
 import { PageFormProjectSelect } from '../projects/components/PageFormProjectSelect';
+import { PageFormProjectEnvironmentSelect } from '../projects/environments/components/PageFormProjectEnvironmentSelect';
+import { supportsProjectEnvironments } from '../projects/environments/projectEnvironmentUtils';
 import { PageFormPlaybookSelect } from './components/PageFormPlaybookSelect';
 import { WebhookSubForm } from './components/WebhookSubForm';
 import { useURLSearchParams } from '@ansible/ansible-ui-framework/components/useURLSearchParams';
@@ -44,9 +46,13 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
   const { t } = useTranslation();
   const { setValue } = useFormContext<JobTemplateForm>();
   const [allowOverride, setAllowOverride] = useState<boolean>();
+  const [hasEnvironments, setHasEnvironments] = useState(false);
   const [organization, setOrganization] = useState<number | undefined>();
 
   const projectId = useWatch<JobTemplateForm, 'project'>({ name: 'project' });
+  const projectEnvironment = useWatch<JobTemplateForm, 'project_environment'>({
+    name: 'project_environment',
+  });
   const isProvisioningCallbackEnabled = useWatch<JobTemplateForm, 'isProvisioningCallbackEnabled'>({
     name: 'isProvisioningCallbackEnabled',
   });
@@ -60,6 +66,7 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
     name: 'ask_job_type_on_launch',
   });
 
+  const savedProjectId = jobtemplate?.project;
   const [searchParams] = useURLSearchParams();
   const projectIdParam = Number(searchParams.get('project_id'));
   const inventoryIdParam = Number(searchParams.get('inventory_id'));
@@ -79,10 +86,15 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
         const project = await requestGet<Project>(awxAPI`/projects/${projectId.toString()}`);
         setOrganization(project.organization ?? undefined);
         setAllowOverride(project.allow_override ?? false);
+        // An environment belongs to one project, so it can not be kept when the project changes
+        if (projectId !== savedProjectId) {
+          setValue('project_environment', null);
+        }
+        setHasEnvironments(supportsProjectEnvironments(project.scm_type));
       }
     }
     void handleFetchPlaybooks();
-  }, [projectId, setValue]);
+  }, [projectId, savedProjectId, setValue]);
 
   return (
     <>
@@ -132,6 +144,18 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
         noOptionsFoundMsg={(filter) => t(`No playbook was found for "${filter}"`)}
       />
 
+      {hasEnvironments && projectId ? (
+        <PageFormProjectEnvironmentSelect<JobTemplateForm>
+          name="project_environment"
+          projectId={projectId}
+          additionalControls={
+            <PageFormCheckbox
+              label={t('Prompt on launch')}
+              name="ask_project_environment_on_launch"
+            />
+          }
+        />
+      ) : null}
       {allowOverride ? (
         <PageFormTextInput<JobTemplateForm>
           name="scm_branch"
@@ -142,6 +166,10 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
           )}
           additionalControls={
             <PageFormCheckbox label={t('Prompt on launch')} name="ask_scm_branch_on_launch" />
+          }
+          isDisabled={Boolean(projectEnvironment)}
+          helperText={
+            projectEnvironment ? t('The branch of the project environment is used.') : undefined
           }
           label={t('Source control branch')}
         />

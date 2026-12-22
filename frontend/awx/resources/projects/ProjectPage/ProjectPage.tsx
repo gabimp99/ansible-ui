@@ -23,6 +23,7 @@ import {
 import { useAwxActiveUser } from '../../../common/useAwxActiveUser';
 import { Project } from '../../../interfaces/Project';
 import { AwxRoute } from '../../../main/AwxRoutes';
+import { supportsProjectEnvironments } from '../environments/projectEnvironmentUtils';
 import { useProjectActions } from '../hooks/useProjectActions';
 
 export function ProjectPage() {
@@ -44,6 +45,9 @@ export function ProjectPage() {
   const tabs: { label: string; page: string }[] = useMemo(() => {
     const tabs = [
       { label: t('Details'), page: AwxRoute.ProjectDetails },
+      ...(supportsProjectEnvironments(project?.scm_type)
+        ? [{ label: t('Environments'), page: AwxRoute.ProjectEnvironments }]
+        : []),
       { label: t('Schedules'), page: AwxRoute.ProjectSchedules },
       { label: t('Job Templates'), page: AwxRoute.ProjectJobTemplates },
       { label: t('User Access'), page: AwxRoute.ProjectUsers },
@@ -53,7 +57,7 @@ export function ProjectPage() {
       tabs.push({ label: t('Notifications'), page: AwxRoute.ProjectNotifications });
     }
     return tabs;
-  }, [t, activeAwxUser, notificationAdminOrganizations]);
+  }, [t, activeAwxUser, notificationAdminOrganizations, project?.scm_type]);
   if (projectError) return <AwxError error={projectError} handleRefresh={projectRefresh} />;
   if (!project || isProjectLoading || isLoadingNotificationAdminOrganizations)
     return <LoadingPage breadcrumbs tabs />;

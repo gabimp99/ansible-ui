@@ -18,6 +18,7 @@ import type { JobTemplate } from '../../../../interfaces/JobTemplate';
 import { LaunchConfiguration } from '../../../../interfaces/LaunchConfiguration';
 import { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
 import { PageFormInventorySelect } from '../../../inventories/components/PageFormInventorySelect';
+import { PageFormProjectEnvironmentSelect } from '../../../projects/environments/components/PageFormProjectEnvironmentSelect';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { ConditionalField } from '../../TemplatePage/steps/ConditionalField';
 import { PromptFormValues, WizardFormValues } from '../types';
@@ -46,7 +47,13 @@ export function NodePromptsStep({
   const template = useWatch<NodePromptStepData, 'resource'>({
     name: 'resource',
   });
+  const projectEnvironmentId = useWatch<WizardFormValues, 'prompt.project_environment.id'>({
+    name: 'prompt.project_environment.id',
+  });
   const organizationId = template?.organization ?? null;
+  const projectId = template && 'project' in template ? template.project : undefined;
+  const isEnvironmentSelected =
+    Boolean(config?.ask_project_environment_on_launch) && Boolean(projectEnvironmentId);
 
   if (!config || !template) {
     return null;
@@ -96,6 +103,17 @@ export function NodePromptsStep({
           placeholderText={t('Select job type')}
         />
       </ConditionalField>
+      {config.ask_project_environment_on_launch && projectId ? (
+        <PageFormProjectEnvironmentSelect<WizardFormValues>
+          name="prompt.project_environment.id"
+          projectId={projectId}
+          helperText={
+            config.defaults?.project_environment?.id && !projectEnvironmentId
+              ? t('If nothing is selected, the default environment of the template is used.')
+              : undefined
+          }
+        />
+      ) : null}
       <ConditionalField isHidden={!config.ask_scm_branch_on_launch}>
         <PageFormTextInput<WizardFormValues>
           name="prompt.scm_branch"
@@ -105,6 +123,10 @@ export function NodePromptsStep({
             'Branch to use in job run. Project default used if blank. Only allowed if project allow_override field is set to true.'
           )}
           label={t('Source control branch')}
+          isDisabled={isEnvironmentSelected}
+          helperText={
+            isEnvironmentSelected ? t('The branch of the project environment is used.') : undefined
+          }
         />
       </ConditionalField>
       <ConditionalField isHidden={!config.ask_labels_on_launch}>

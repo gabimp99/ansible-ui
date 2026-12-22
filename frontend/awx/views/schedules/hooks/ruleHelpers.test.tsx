@@ -119,6 +119,24 @@ describe('mungePromptData', () => {
     expect(result).toHaveProperty('scm_branch', '');
   });
 
+  it('should send the environment instead of the branch when an environment is selected', () => {
+    const launchConfig = {
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: true,
+    } as LaunchConfiguration;
+    const munge = (prompt: Partial<PromptFormValues>) =>
+      mungePromptData(prompt as PromptFormValues, launchConfig);
+
+    expect(munge({ project_environment: { id: 4 }, scm_branch: 'main' })).toEqual({
+      project_environment: 4,
+      scm_branch: '',
+    });
+    expect(munge({ project_environment: { id: null }, scm_branch: 'main' })).toEqual({
+      project_environment: null,
+      scm_branch: 'main',
+    });
+  });
+
   it('should not include fields when launchConfig flags are false', () => {
     const prompt = {
       limit: 'web',

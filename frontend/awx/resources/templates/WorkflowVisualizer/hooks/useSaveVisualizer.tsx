@@ -27,6 +27,7 @@ interface WorkflowApprovalNode {
 interface CreateWorkflowNodePayload {
   extra_data?: object;
   inventory?: number | null;
+  project_environment?: number | null;
   scm_branch?: string | null;
   job_type?: string | null;
   job_tags?: string | null;
@@ -43,6 +44,14 @@ interface CreateWorkflowNodePayload {
   identifier?: string;
 }
 type CreatePayloadProperty = keyof CreateWorkflowNodePayload;
+
+/** The API accepts an environment or a branch, so selecting an environment removes the branch. */
+function getScmBranchOverride(launchData: GraphNodeData['launch_data'] | undefined) {
+  const isEnvironmentSelected =
+    launchData?.original?.launch_config?.ask_project_environment_on_launch &&
+    launchData.project_environment?.id;
+  return isEnvironmentSelected ? null : launchData?.scm_branch;
+}
 
 export function useSaveVisualizer(templateId: string) {
   const controller = useVisualizationController();
@@ -188,6 +197,7 @@ export function useSaveVisualizer(templateId: string) {
               job_slice_count: prompts?.ask_job_slice_count_on_launch,
               job_type: prompts?.ask_job_type_on_launch,
               limit: prompts?.ask_limit_on_launch,
+              project_environment: prompts?.ask_project_environment_on_launch,
               scm_branch: prompts?.ask_scm_branch_on_launch,
               skip_tags: prompts?.ask_skip_tags_on_launch,
               job_tags: prompts?.ask_tags_on_launch,
@@ -238,7 +248,8 @@ export function useSaveVisualizer(templateId: string) {
         setValue('job_tags', launch_data?.job_tags?.map((tag) => tag.name).join(','), true);
         setValue('job_type', launch_data?.job_type, true);
         setValue('limit', launch_data?.limit, true);
-        setValue('scm_branch', launch_data?.scm_branch, true);
+        setValue('project_environment', launch_data?.project_environment?.id, true);
+        setValue('scm_branch', getScmBranchOverride(launch_data), true);
         setValue('skip_tags', launch_data?.skip_tags?.map((tag) => tag.name).join(','), true);
         setValue('timeout', launch_data?.timeout, true);
         setValue('verbosity', launch_data?.verbosity, true);
@@ -306,6 +317,7 @@ export function useSaveVisualizer(templateId: string) {
                 job_slice_count: prompts?.ask_job_slice_count_on_launch,
                 job_type: prompts?.ask_job_type_on_launch,
                 limit: prompts?.ask_limit_on_launch,
+                project_environment: prompts?.ask_project_environment_on_launch,
                 scm_branch: prompts?.ask_scm_branch_on_launch,
                 skip_tags: prompts?.ask_skip_tags_on_launch,
                 job_tags: prompts?.ask_tags_on_launch,
@@ -354,7 +366,8 @@ export function useSaveVisualizer(templateId: string) {
           setValue('job_tags', launch_data?.job_tags?.map((tag) => tag.name).join(','), true);
           setValue('job_type', launch_data?.job_type, true);
           setValue('limit', launch_data?.limit, true);
-          setValue('scm_branch', launch_data?.scm_branch, true);
+          setValue('project_environment', launch_data?.project_environment?.id, true);
+          setValue('scm_branch', getScmBranchOverride(launch_data), true);
           setValue('skip_tags', launch_data?.skip_tags?.map((tag) => tag.name).join(','), true);
           setValue('timeout', launch_data?.timeout, true);
           setValue('verbosity', launch_data?.verbosity, true);

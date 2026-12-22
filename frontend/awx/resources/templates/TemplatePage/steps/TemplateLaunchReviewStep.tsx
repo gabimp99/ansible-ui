@@ -18,6 +18,8 @@ import { SummaryFieldCredential } from '../../../../interfaces/summary-fields/su
 import { Survey } from '../../../../interfaces/Survey';
 import { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
 import { AwxRoute } from '../../../../main/AwxRoutes';
+import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
+import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
 import type { TemplateLaunch } from '../TemplateLaunchWizard';
 
 function getSurveySpecUrl(template: JobTemplate | WorkflowJobTemplate) {
@@ -93,6 +95,11 @@ export function TemplateLaunchReviewStep(
     extraVarDetails = processSurvey(prompt?.extra_vars ?? '', survey, surveyConfig ?? null);
   }
 
+  const projectEnvironmentId =
+    template.type === 'job_template'
+      ? getEffectiveProjectEnvironmentId(prompt, template)
+      : undefined;
+
   const verbosityString = useVerbosityString(prompt?.verbosity);
 
   const inventoryUrlPaths: { [key: string]: string } = {
@@ -148,7 +155,17 @@ export function TemplateLaunchReviewStep(
           {ee?.name}
         </Link>
       </PageDetail>
-      <PageDetail label={t('Source control branch')}>{prompt?.scm_branch}</PageDetail>
+      {template.type === 'job_template' && (
+        <PageDetail label={t('Project environment')} isEmpty={!projectEnvironmentId}>
+          <ProjectEnvironmentText
+            id={projectEnvironmentId}
+            templateDefault={template.summary_fields.project_environment}
+          />
+        </PageDetail>
+      )}
+      <PageDetail label={t('Source control branch')} isEmpty={Boolean(projectEnvironmentId)}>
+        {prompt?.scm_branch}
+      </PageDetail>
       {template.type === 'job_template' && (
         <PageDetail label={t('Playbook')}>{template?.playbook}</PageDetail>
       )}

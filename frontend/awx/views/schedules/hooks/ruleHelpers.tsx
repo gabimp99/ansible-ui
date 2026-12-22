@@ -149,8 +149,13 @@ export function mungePromptData(
       result.diff_mode = prompt.diff_mode;
     }
 
+    if (launchConfig.ask_project_environment_on_launch) {
+      result.project_environment = prompt.project_environment?.id ?? null;
+    }
+
     if (launchConfig.ask_scm_branch_on_launch) {
-      result.scm_branch = prompt.scm_branch ?? '';
+      // The API accepts an environment or a branch, not both
+      result.scm_branch = result.project_environment ? '' : (prompt.scm_branch ?? '');
     }
 
     if (launchConfig.ask_forks_on_launch && prompt.forks !== undefined) {

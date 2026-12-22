@@ -686,4 +686,36 @@ describe('useGetSchedulePromptValues', () => {
       expect(promptValues.forks).toBe(2);
     });
   });
+
+  describe('Project environment', () => {
+    const production = { id: 1, name: 'Production' };
+    const testConfig: LaunchConfiguration = {
+      ...templateLaunch,
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: true,
+      defaults: { ...templateLaunch.defaults, project_environment: production },
+    };
+    const getPromptValues = async (scheduleFields: object, summaryFields: object = {}) => {
+      mockRequestGet.mockResolvedValue({
+        ...schedule,
+        ...scheduleFields,
+        summary_fields: { ...schedule.summary_fields, ...summaryFields },
+      });
+      const { result } = renderHook(() => useGetSchedulePromptValues());
+      return result.current(testConfig, [], [], []);
+    };
+
+    it('should use the environment of the schedule, or else the default', async () => {
+      const staging = { id: 2, name: 'Staging' };
+      const saved = await getPromptValues({}, { project_environment: staging });
+      expect(saved.project_environment).toEqual(staging);
+      expect((await getPromptValues({})).project_environment).toEqual(production);
+    });
+
+    it('should not use the default if the schedule has a branch', async () => {
+      const values = await getPromptValues({ scm_branch: 'fix' });
+      expect(values.project_environment).toBeUndefined();
+      expect(values.scm_branch).toBe('fix');
+    });
+  });
 });

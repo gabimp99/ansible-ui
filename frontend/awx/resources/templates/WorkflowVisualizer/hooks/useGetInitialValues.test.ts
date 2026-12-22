@@ -1026,6 +1026,47 @@ describe('useGetInitialValues', () => {
     expect(prompt?.scm_branch).toBe('release');
   });
 
+  it.each([
+    { saved: {}, environment: undefined, expected: { id: 1, name: 'Production' } },
+    { saved: { scm_branch: 'fix' }, environment: undefined, expected: undefined },
+    {
+      saved: {},
+      environment: { id: 2, name: 'Staging' },
+      expected: { id: 2, name: 'Staging' },
+    },
+  ])('should start with environment $expected', async ({ saved, environment, expected }) => {
+    testOverrides.set('/api/v2/job_templates/1/launch/', {
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: true,
+      survey_enabled: false,
+      defaults: { project_environment: { id: 1, name: 'Production' }, scm_branch: '' },
+    });
+    const node = {
+      getId: () => '42',
+      getData: () => ({
+        launch_data: undefined,
+        resource: {
+          identifier: 'existing-node',
+          all_parents_must_converge: false,
+          extra_data: {},
+          ...saved,
+          summary_fields: {
+            project_environment: environment,
+            unified_job_template: {
+              id: 1,
+              name: 'Demo Template',
+              unified_job_type: RESOURCE_TYPE.job,
+            },
+          },
+        },
+      }),
+    } as never;
+
+    const { result } = renderHook(() => useGetInitialValues());
+    const initialValues = await result.current(node);
+    expect(initialValues.nodePromptsStep?.prompt.project_environment).toEqual(expected);
+  });
+
   it('should keep an explicit node prompt override instead of the job template default', async () => {
     testOverrides.set('/api/v2/job_templates/1/launch/', {
       ask_timeout_on_launch: true,

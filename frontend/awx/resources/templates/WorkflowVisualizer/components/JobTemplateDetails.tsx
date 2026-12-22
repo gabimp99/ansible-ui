@@ -14,6 +14,8 @@ import { Inventory } from '../../../../interfaces/Inventory';
 import { JobTemplate } from '../../../../interfaces/JobTemplate';
 import { Label as ILabel } from '../../../../interfaces/Label';
 import { AwxRoute } from '../../../../main/AwxRoutes';
+import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
+import { getEffectiveProjectEnvironmentId } from '../../../projects/environments/projectEnvironmentUtils';
 import { WebhookService } from '../../components/WebhookService';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { useGetTimeoutString } from '../hooks';
@@ -135,6 +137,16 @@ function useAggregateJobTemplateDetails({
     template.scm_branch,
     isTemplateChanged
   );
+  const projectEnvironmentId = getEffectiveProjectEnvironmentId(
+    {
+      project_environment:
+        promptValues?.project_environment ??
+        (isTemplateChanged ? undefined : nodeValues?.summary_fields?.project_environment),
+      scm_branch:
+        promptValues?.scm_branch ?? (isTemplateChanged ? undefined : nodeValues?.scm_branch),
+    },
+    template
+  );
   const skipTags = resolveTagField(
     promptValues?.skip_tags,
     template.ask_skip_tags_on_launch,
@@ -180,6 +192,7 @@ function useAggregateJobTemplateDetails({
     jobType,
     labels,
     limit,
+    projectEnvironmentId,
     scmBranch,
     skipTags,
     templateCredentials,
@@ -217,6 +230,7 @@ export function JobTemplateDetails({
     jobType,
     labels,
     limit,
+    projectEnvironmentId,
     scmBranch,
     skipTags,
     templateCredentials,
@@ -303,8 +317,19 @@ export function JobTemplateDetails({
       />
       <PageDetail label={t('Playbook')}>{template.playbook}</PageDetail>
       <PromptDetail
+        label={t('Project environment')}
+        isEmpty={!projectEnvironmentId}
+        isOverridden={projectEnvironmentId !== (template.project_environment ?? undefined)}
+        overriddenValue={template.summary_fields.project_environment?.name}
+      >
+        <ProjectEnvironmentText
+          id={projectEnvironmentId}
+          templateDefault={template.summary_fields.project_environment}
+        />
+      </PromptDetail>
+      <PromptDetail
         label={t('Source control branch')}
-        isEmpty={!scmBranch}
+        isEmpty={!scmBranch || Boolean(projectEnvironmentId)}
         isOverridden={scmBranch !== template.scm_branch}
         overriddenValue={template.scm_branch}
       >

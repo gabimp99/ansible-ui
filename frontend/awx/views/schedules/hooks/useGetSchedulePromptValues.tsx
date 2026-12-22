@@ -7,6 +7,7 @@ import { requestGet } from '@ansible/common-ui/crud/Data';
 import { Schedule } from '../../../interfaces/Schedule';
 import { awxAPI } from '../../../common/api/awx-utils';
 import { mergeArraysByCredentialType } from '../../../access/credentials/hooks/mergeArraysByCredentialType';
+import { getInitialProjectEnvironment } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../../resources/templates/JobTemplateFormHelpers';
 import { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
 import { Credential } from '../../../interfaces/Credential';
@@ -27,6 +28,7 @@ import { Survey } from '../../../interfaces/Survey';
  * - **`instance_groups`**: Uses schedule-specific instance groups, ignoring defaults
  * - **`labels`**: Uses schedule-specific labels, ignoring defaults
  * - **`extra_vars`**: Extracts schedule extra_data, filtering out survey variables when survey is provided
+ * - **`project_environment`**: Ignores the default if the schedule has a branch, which replaces it
  * - **All other fields**: Uses value as-is from the prioritization logic
  *
  * @returns A useCallback function that accepts launch configuration and related data, returning processed prompt values
@@ -68,6 +70,7 @@ export function useGetSchedulePromptValues() {
           ...config.defaults,
           skip_tags: parseStringToTagArray(config.defaults.skip_tags),
           job_tags: parseStringToTagArray(config.defaults.job_tags),
+          project_environment: getInitialProjectEnvironment(config),
         };
       }
       return requestGet<Schedule>(awxAPI`/schedules/${params.schedule_id}/`).then((schedule) => {
@@ -92,6 +95,10 @@ export function useGetSchedulePromptValues() {
           } else {
             values[key] = defaultValue;
           }
+        });
+        values.project_environment = getInitialProjectEnvironment(config, {
+          project_environment: schedule.summary_fields.project_environment,
+          scm_branch: schedule.scm_branch,
         });
         return refinePromptValues(values, credentials, instanceGroups, scheduleLabels);
       });
