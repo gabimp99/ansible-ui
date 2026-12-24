@@ -7,12 +7,14 @@ import {
   useNameColumn,
 } from '@ansible/common-ui/columns';
 import { StatusCell } from '@ansible/common-ui/Status';
-import { Label } from '@patternfly/react-core';
+import { Label, LabelGroup } from '@patternfly/react-core';
 import { LockIcon } from '@patternfly/react-icons';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../../main/AwxRoutes';
+import { DeployedVersion } from '../components/DeployedVersion';
+import { formatEnvironmentVersion } from '../projectEnvironmentUtils';
 
 export function useProjectEnvironmentsColumns(options?: {
   disableLinks?: boolean;
@@ -52,9 +54,30 @@ export function useProjectEnvironmentsColumns(options?: {
       {
         id: 'scm-branch',
         header: t('Source control branch/tag/commit'),
-        type: 'text',
+        cell: (environment) => (
+          <LabelGroup>
+            <TextCell text={formatEnvironmentVersion(environment)} />
+            {environment.summary_fields?.pending_version && (
+              <Label status="warning" key="pending">
+                {t('Pending approval')}
+              </Label>
+            )}
+          </LabelGroup>
+        ),
         value: (environment) => environment.scm_branch,
         sort: disableSort ? undefined : 'scm_branch',
+      },
+      {
+        id: 'deployed',
+        header: t('Deployed'),
+        cell: (environment) =>
+          environment.summary_fields?.last_deployment && (
+            <DeployedVersion
+              deployment={environment.summary_fields.last_deployment}
+              disableLinks={disableLinks}
+            />
+          ),
+        value: (environment) => environment.summary_fields?.last_deployment?.scm_revision,
       },
       {
         id: 'inventory',
@@ -78,6 +101,15 @@ export function useProjectEnvironmentsColumns(options?: {
       createdColumn,
       modifiedColumn,
     ],
-    [createdColumn, descriptionColumn, disableSort, idColumn, modifiedColumn, nameColumn, t]
+    [
+      createdColumn,
+      descriptionColumn,
+      disableLinks,
+      disableSort,
+      idColumn,
+      modifiedColumn,
+      nameColumn,
+      t,
+    ]
   );
 }

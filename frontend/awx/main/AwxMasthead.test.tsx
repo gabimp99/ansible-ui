@@ -1,5 +1,6 @@
 import { PageDialogProvider } from '@ansible/ansible-ui-framework/PageDialogs/PageDialog';
-import { render, screen, waitFor } from '@testing-library/react';
+import { usePageNotifications } from '@ansible/ansible-ui-framework/PageNotifications/usePageNotifications';
+import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -72,13 +73,30 @@ vi.mock('../../assets/awx-logo.svg?react', () => ({
   default: () => <div data-testid="awx-brand" />,
 }));
 
-import { AwxMasthead } from './AwxMasthead';
+import { AwxMasthead, useAwxNotifications } from './AwxMasthead';
 
 const server = setupServer(
   http.get(awxAPI`/workflow_approvals/`, () =>
     HttpResponse.json({
       count: 0,
       results: [],
+    })
+  ),
+  http.get(awxAPI`/project_environment_versions/`, () =>
+    HttpResponse.json({
+      count: 2,
+      results: [true, false].map((approve, index) => ({
+        id: index + 1,
+        environment: 4,
+        scm_branch: approve ? 'v2' : 'v3',
+        scm_revision: '',
+        created: '2026-01-01T10:00:00Z',
+        summary_fields: {
+          environment: { id: 4, name: 'Production' },
+          project: { id: 7, name: 'Demo' },
+          user_capabilities: { approve, cancel: false },
+        },
+      })),
     })
   )
 );
@@ -91,6 +109,15 @@ describe('AwxMasthead', () => {
     pageNavigate.mockClear();
   });
   afterAll(() => server.close());
+
+  it('should notify only the environment versions that the user can approve', async () => {
+    const { result } = renderHook(() => useAwxNotifications(), { wrapper: MemoryRouter });
+    await waitFor(() => expect(result.current).toBe(1));
+    const { notificationGroups } = usePageNotifications.getState();
+    expect(notificationGroups['project-environment-versions']?.notifications).toMatchObject([
+      { title: 'v2 for Production', description: 'Demo' },
+    ]);
+  });
 
   it('should render help and account menus for the active user', async () => {
     const user = userEvent.setup({ delay: null });

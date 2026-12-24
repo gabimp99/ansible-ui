@@ -33,7 +33,13 @@ const acceptableCredentialKinds = ['ssh', 'vault', 'cloud', 'net', 'kubernetes']
 
 type ProjectEnvironmentFields = Pick<
   ProjectEnvironment,
-  'name' | 'description' | 'scm_branch' | 'inventory' | 'extra_vars' | 'locked'
+  | 'name'
+  | 'description'
+  | 'scm_branch'
+  | 'inventory'
+  | 'extra_vars'
+  | 'locked'
+  | 'requires_approval'
 > & { credentials: { id: number; name: string }[] };
 type ProjectEnvironmentPayload = Omit<ProjectEnvironmentFields, 'credentials'> &
   Pick<ProjectEnvironment, 'missing_resources'>;
@@ -85,6 +91,7 @@ export function CreateProjectEnvironment() {
           credentials: [],
           extra_vars: '',
           locked: false,
+          requires_approval: false,
         }}
         optionsUrl={awxAPI`/project_environments/`}
       >
@@ -143,6 +150,7 @@ export function EditProjectEnvironment() {
           credentials: environment.summary_fields.credentials ?? [],
           extra_vars: environment.extra_vars,
           locked: environment.locked,
+          requires_approval: environment.requires_approval,
         }}
         optionsUrl={awxAPI`/project_environments/`}
       >
@@ -217,7 +225,16 @@ function ProjectEnvironmentInputs({ environment }: { readonly environment?: Proj
   // The user who creates an environment is its admin
   const isAdmin = !environment || environment.summary_fields.user_capabilities.admin;
   const adminsOnly = t('Only the admins of the environment can change this.');
+  // The API does not accept another branch, there is an action to request it
+  const needsApproval = Boolean(environment?.requires_approval);
   const isProtected = Boolean(environment?.protected) && !isAdmin;
+  const branchHelperText = needsApproval
+    ? t(
+        'It needs approval. Use the actions to change the version or to promote another environment.'
+      )
+    : isProtected
+      ? adminsOnly
+      : undefined;
   const isLocked = useWatch<ProjectEnvironmentFields, 'locked'>({ name: 'locked' });
   return (
     <>
@@ -236,8 +253,8 @@ function ProjectEnvironmentInputs({ environment }: { readonly environment?: Proj
         )}
         placeholder={t('Enter branch, tag or commit')}
         isRequired
-        isReadOnly={isProtected}
-        helperText={isProtected ? adminsOnly : undefined}
+        isReadOnly={isProtected || needsApproval}
+        helperText={branchHelperText}
       />
       <PageFormTextArea<ProjectEnvironmentFields>
         name="description"
@@ -272,6 +289,16 @@ function ProjectEnvironmentInputs({ environment }: { readonly environment?: Proj
           labelHelpTitle={t('Lock the inventory and the branch')}
           labelHelp={t(
             'Jobs in this environment always use its inventory and its branch. Launches, schedules and workflows can not provide others, so each version of the code only runs on the machines it is meant for. Only the admins of the environment can change this option and, while it is locked, its inventory and its branch.'
+          )}
+          isDisabled={!isAdmin}
+          description={isAdmin ? undefined : adminsOnly}
+        />
+        <PageFormCheckbox<ProjectEnvironmentFields>
+          name="requires_approval"
+          label={t('Require approval to change the version')}
+          labelHelpTitle={t('Require approval to change the version')}
+          labelHelp={t(
+            'Another person has to approve each new version of this environment. Jobs of the approved version do not need approval. The environment always uses a commit, so if it has a branch or a tag it is replaced by its commit. Another branch can not be provided on launch.'
           )}
           isDisabled={!isAdmin}
           description={isAdmin ? undefined : adminsOnly}

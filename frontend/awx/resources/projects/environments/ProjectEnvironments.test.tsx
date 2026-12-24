@@ -23,7 +23,13 @@ const environment = (
   scm_branch,
   summary_fields: {
     project: { id: 7, name: 'Demo' },
-    user_capabilities: { edit: canEdit, delete: canEdit, use: canEdit, admin: canEdit },
+    user_capabilities: {
+      edit: canEdit,
+      delete: canEdit,
+      use: canEdit,
+      admin: canEdit,
+      change_version: canEdit,
+    },
   },
   status: 'successful',
   ...fields,
@@ -90,6 +96,54 @@ describe('ProjectEnvironments', () => {
     expect(await findRow('Production')).toHaveTextContent('Success');
     expect(await findRow('Staging')).toHaveTextContent('Failed');
     expect(await findRow('QA')).toHaveTextContent('Never updated');
+  });
+
+  it('should show what is deployed and what waits for approval', async () => {
+    const summary_fields = {
+      project: { id: 7, name: 'Demo' },
+      user_capabilities: { change_version: true },
+      last_deployment: {
+        job: 90,
+        scm_branch: 'v1.2',
+        scm_revision: 'a'.repeat(40),
+        finished: '2026-01-01T10:00:00Z',
+        is_current: false,
+      },
+      pending_version: { id: 5, scm_branch: 'v1.3', scm_revision: '' },
+    };
+    server.use(
+      http.get(awxAPI`/projects/7/environments/`, () =>
+        HttpResponse.json({
+          count: 2,
+          results: [
+            environment(1, 'Production', 'v1.2', true, { summary_fields }),
+            environment(2, 'Staging', 'develop', true),
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const production = await findRow('Production');
+    expect(production).toHaveTextContent('Pending approval');
+    expect(production).toHaveTextContent('Outdated');
+    expect(within(production).getByText('v1.2 (aaaaaaaa)')).toBeInTheDocument();
+    const staging = await findRow('Staging');
+    expect(staging).not.toHaveTextContent(/Pending approval|Outdated/);
+
+    const kebab = { name: 'kebab dropdown toggle' };
+    await user.click(within(production).getByRole('button', kebab));
+    expect(await screen.findByRole('menuitem', { name: 'Promote' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Change version' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    await user.click(within(production).getByRole('button', kebab));
+    await user.click(within(staging).getByRole('button', kebab));
+    expect(await screen.findByRole('menuitem', { name: 'Promote' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('should delete an environment after confirmation', { timeout: 15000 }, async () => {

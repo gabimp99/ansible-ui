@@ -18,10 +18,16 @@ import {
   CreateProjectEnvironment,
   EditProjectEnvironment,
 } from '../../resources/projects/environments/ProjectEnvironmentForm';
+import { ProjectEnvironmentDeployments } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentDeployments';
 import { ProjectEnvironmentDetails } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentDetails';
 import { ProjectEnvironmentPage } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentPage';
 import { ProjectEnvironmentTeamAccess } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentTeamAccess';
 import { ProjectEnvironmentUserAccess } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentUserAccess';
+import { ProjectEnvironmentVersions } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentVersions';
+import {
+  ChangeProjectEnvironmentVersion,
+  PromoteProjectEnvironment,
+} from '../../resources/projects/environments/ProjectEnvironmentVersionForm';
 import { ProjectEnvironmentAddUsers } from '../../resources/projects/environments/components/ProjectEnvironmentAddUsers';
 import { ProjectEnvironmentAssignTeams } from '../../resources/projects/environments/components/ProjectEnvironmentAssignTeams';
 import { ProjectEnvironmentManageUsers } from '../../resources/projects/environments/components/ProjectEnvironmentManageUsers';
@@ -73,6 +79,16 @@ export function useAwxProjectRoutes() {
               element: <ProjectEnvironmentDetails />,
             },
             {
+              id: AwxRoute.ProjectEnvironmentDeployments,
+              path: 'deployments',
+              element: <ProjectEnvironmentDeployments />,
+            },
+            {
+              id: AwxRoute.ProjectEnvironmentVersions,
+              path: 'versions',
+              element: <ProjectEnvironmentVersions />,
+            },
+            {
               id: AwxRoute.ProjectEnvironmentTeamAccess,
               path: 'team-access',
               element: <ProjectEnvironmentTeamAccess />,
@@ -87,6 +103,16 @@ export function useAwxProjectRoutes() {
               element: <Navigate to="details" replace />,
             },
           ],
+        },
+        {
+          id: AwxRoute.PromoteProjectEnvironment,
+          path: 'environments/:id/promote',
+          element: <PromoteProjectEnvironment />,
+        },
+        {
+          id: AwxRoute.ChangeProjectEnvironmentVersion,
+          path: 'environments/:id/change-version',
+          element: <ChangeProjectEnvironmentVersion />,
         },
         {
           id: AwxRoute.ProjectEnvironmentAddUsers,

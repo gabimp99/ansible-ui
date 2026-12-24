@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
+import type { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import {
+  formatEnvironmentVersion,
   formatProjectEnvironment,
+  formatVersion,
   getBranchOverride,
   getEffectiveProjectEnvironmentId,
   getInitialExtraVars,
@@ -41,6 +44,30 @@ describe('formatProjectEnvironment', () => {
   it('should include the branch, and be empty without an environment', () => {
     expect(formatProjectEnvironment(production)).toBe('Production (v1.2)');
     expect(formatProjectEnvironment(null)).toBeUndefined();
+  });
+});
+
+describe('formatVersion', () => {
+  const commit = '1a2b3c4d'.repeat(5);
+  it.each([
+    ['a branch without commit', { scm_branch: 'main', scm_revision: '' }, 'main'],
+    ['a branch and its commit', { scm_branch: 'main', scm_revision: commit }, 'main (1a2b3c4d)'],
+    ['only a commit', { scm_branch: commit, scm_revision: commit }, '1a2b3c4d'],
+    ['a subversion revision', { scm_branch: '', scm_revision: '1234' }, '1234'],
+    ['nothing', undefined, ''],
+  ])('should format %s', (_, version, expected) => {
+    expect(formatVersion(version)).toBe(expected);
+  });
+
+  it('should show where the commit of an environment comes from only if it uses it', () => {
+    const environment = (scm_branch: string, pinned: boolean) =>
+      ({
+        scm_branch,
+        summary_fields: { current_version: { scm_branch: 'v1', scm_revision: commit, pinned } },
+      }) as ProjectEnvironment;
+    expect(formatEnvironmentVersion(environment(commit, true))).toBe('v1 (1a2b3c4d)');
+    expect(formatEnvironmentVersion(environment('v1', false))).toBe('v1');
+    expect(formatEnvironmentVersion(environment('other', true))).toBe('other');
   });
 });
 

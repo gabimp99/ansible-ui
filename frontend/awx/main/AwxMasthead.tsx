@@ -10,7 +10,7 @@ import { useGet } from '@ansible/common-ui/crud/useGet';
 import { useGetDocsUrl } from '@ansible/common-ui/utils/useGetDocsUrl';
 import { DropdownItem, Icon, ToolbarGroup, ToolbarItem } from '@patternfly/react-core';
 import { QuestionCircleIcon, UserCircleIcon } from '@patternfly/react-icons';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import AwxBrand from '../../assets/awx-logo.svg?react';
 import { AwxItemsResponse } from '../common/AwxItemsResponse';
@@ -18,7 +18,9 @@ import { awxAPI } from '../common/api/awx-utils';
 import { useAwxActiveUser } from '../common/useAwxActiveUser';
 import { useAwxConfig } from '../common/useAwxConfig';
 import { useAwxWebSocketSubscription } from '../common/useAwxWebSocket';
+import { ProjectEnvironmentVersion } from '../interfaces/ProjectEnvironmentVersion';
 import { WorkflowApproval } from '../interfaces/WorkflowApproval';
+import { formatVersion } from '../resources/projects/environments/projectEnvironmentUtils';
 import { AwxRoute } from './AwxRoutes';
 
 export function AwxMasthead() {
@@ -134,6 +136,16 @@ export function useAwxNotifications() {
     handleWebSocketMessage as (data: unknown) => void
   );
 
+  const { data: versions } = useGet<AwxItemsResponse<ProjectEnvironmentVersion>>(
+    awxAPI`/project_environment_versions/`,
+    { page_size: 200, status: 'pending' }
+  );
+  // The others can see it in the environment, this is only for who can do something about it
+  const versionsToApprove = useMemo(
+    () => versions?.results.filter((version) => version.summary_fields.user_capabilities.approve),
+    [versions]
+  );
+
   const { setNotificationGroups } = usePageNotifications();
   useEffect(() => {
     setNotificationGroups((groups) => {
@@ -151,9 +163,26 @@ export function useAwxNotifications() {
             }),
           })) ?? [],
       };
+      groups['project-environment-versions'] = {
+        title: t('Environment Approvals'),
+        notifications:
+          versionsToApprove?.map((version) => ({
+            id: version.id.toString(),
+            title: t('{{version}} for {{environment}}', {
+              version: formatVersion(version),
+              environment: version.summary_fields.environment.name,
+            }),
+            description: version.summary_fields.project.name,
+            timestamp: version.created,
+            variant: 'info',
+            to: getPageUrl(AwxRoute.ProjectEnvironmentVersions, {
+              params: { id: version.environment },
+            }),
+          })) ?? [],
+      };
       return { ...groups };
     });
-  }, [data, getPageUrl, setNotificationGroups, t]);
+  }, [data, getPageUrl, setNotificationGroups, t, versionsToApprove]);
 
-  return data?.count ?? 0;
+  return (data?.count ?? 0) + (versionsToApprove?.length ?? 0);
 }

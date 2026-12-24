@@ -15,6 +15,8 @@ import { Link, useParams } from 'react-router-dom';
 import { awxAPI } from '../../../../common/api/awx-utils';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../../main/AwxRoutes';
+import { DeployedVersion } from '../components/DeployedVersion';
+import { formatEnvironmentVersion, formatVersion } from '../projectEnvironmentUtils';
 
 const inventoryUrlPaths: Record<string, string> = {
   smart: 'smart_inventory',
@@ -38,7 +40,15 @@ function ProjectEnvironmentDetailInner({
   const { t } = useTranslation();
   const getPageUrl = useGetPageUrl();
   const pageNavigate = usePageNavigate();
-  const { project, inventory, credentials, created_by, modified_by } = environment.summary_fields;
+  const {
+    project,
+    inventory,
+    credentials,
+    created_by,
+    modified_by,
+    pending_version,
+    last_deployment,
+  } = environment.summary_fields;
   const goToUser = (id: number | undefined) =>
     pageNavigate(AwxRoute.UserDetails, { params: { id } });
 
@@ -59,7 +69,36 @@ function ProjectEnvironmentDetailInner({
         </Link>
       </PageDetail>
       <PageDetail label={t('Source control branch/tag/commit')}>
-        {environment.scm_branch}
+        <LabelGroup>
+          <span title={environment.scm_branch}>{formatEnvironmentVersion(environment)}</span>
+          {pending_version && (
+            <Label
+              status="warning"
+              isClickable
+              key="pending"
+              render={({ content, className }) => (
+                <Link
+                  className={className}
+                  to={getPageUrl(AwxRoute.ProjectEnvironmentVersions, {
+                    params: { id: environment.id },
+                  })}
+                >
+                  {content}
+                </Link>
+              )}
+            >
+              {t('{{version}} is pending approval', { version: formatVersion(pending_version) })}
+            </Label>
+          )}
+        </LabelGroup>
+      </PageDetail>
+      <PageDetail
+        label={t('Deployed')}
+        helpText={t(
+          'Version that the last successful job used. After changing the version of the environment, it is different until a job runs.'
+        )}
+      >
+        {last_deployment && <DeployedVersion deployment={last_deployment} />}
       </PageDetail>
       <PageDetail
         label={t('Inventory')}
@@ -104,13 +143,16 @@ function ProjectEnvironmentDetailInner({
       <PageDetail
         label={t('Inventory and branch')}
         helpText={t(
-          'If they are locked, jobs in this environment always use them. If the environment is protected, because it is locked or because a locked inventory allows it, only its admins can change them.'
+          'If they are locked, jobs in this environment always use them. If the environment is protected, because it is locked, its versions need approval or a locked inventory allows it, only its admins can change them.'
         )}
       >
         <LabelGroup>
           <Label color={environment.locked ? 'blue' : undefined}>
             {environment.locked ? t('Locked') : t('Not locked')}
           </Label>
+          {environment.requires_approval && (
+            <Label color="blue">{t('Versions need approval')}</Label>
+          )}
           {environment.protected && <Label color="blue">{t('Protected')}</Label>}
         </LabelGroup>
       </PageDetail>

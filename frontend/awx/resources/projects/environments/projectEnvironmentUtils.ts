@@ -3,6 +3,7 @@ import { requestGet } from '@ansible/common-ui/crud/Data';
 import { RequestError } from '@ansible/common-ui/crud/RequestError';
 import { awxAPI } from '../../../common/api/awx-utils';
 import type { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
+import type { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import type { SCMType } from '../../../interfaces/Project';
 import type { SummaryFieldProjectEnvironment } from '../../../interfaces/summary-fields/summary-fields';
 
@@ -11,11 +12,35 @@ export function supportsProjectEnvironments(scmType: SCMType | undefined): boole
   return scmType === 'git' || scmType === 'svn';
 }
 
+/** Shortens the reference if it is a commit, and leaves branches and tags as they are. */
+export function shortenCommit(reference: string): string {
+  return /^([0-9a-f]{40}|[0-9a-f]{64})$/i.test(reference) ? reference.slice(0, 8) : reference;
+}
+
+/** Text for a version that is easy to recognize, e.g. "release-1.2 (1a2b3c4d)". */
+export function formatVersion(
+  version: { scm_branch?: string; scm_revision?: string } | null | undefined
+): string {
+  const { scm_branch: branch = '', scm_revision: revision = '' } = version ?? {};
+  if (!branch || !revision || branch === revision) return shortenCommit(branch || revision);
+  return `${shortenCommit(branch)} (${shortenCommit(revision)})`;
+}
+
+/** What an environment uses now: a branch that it follows, or a commit and where it comes from. */
+export function formatEnvironmentVersion(
+  environment: Pick<ProjectEnvironment, 'scm_branch' | 'summary_fields'>
+): string {
+  const version = environment.summary_fields?.current_version;
+  return version?.pinned && version.scm_revision === environment.scm_branch
+    ? formatVersion(version)
+    : shortenCommit(environment.scm_branch);
+}
+
 /** Text for an environment that includes what it checks out, e.g. "Production (release-1.2)". */
 export function formatProjectEnvironment(
   environment: Pick<SummaryFieldProjectEnvironment, 'name' | 'scm_branch'> | null | undefined
 ): string | undefined {
-  return environment ? `${environment.name} (${environment.scm_branch})` : undefined;
+  return environment ? `${environment.name} (${shortenCommit(environment.scm_branch)})` : undefined;
 }
 
 /** Tells if a job template can not run because nothing provides its inventory. */

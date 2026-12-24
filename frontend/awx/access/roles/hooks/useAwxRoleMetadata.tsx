@@ -98,6 +98,7 @@ export function useAwxRoleMetadata(): AwxRoleMetadata {
             'awx.use_projectenvironment': t('Use project environment'),
             'awx.add_projectenvironment': t('Add project environment'),
             'awx.edit_projectenvironment': t('Edit project environment'),
+            'awx.approve_projectenvironment': t('Approve versions of project environment'),
             'awx.change_projectenvironment': t('Administer project environment'),
             'awx.delete_projectenvironment': t('Delete project environment'),
             'awx.view_projectenvironment': t('View project environment'),
@@ -152,6 +153,7 @@ export function useAwxRoleMetadata(): AwxRoleMetadata {
           permissions: {
             'awx.use_projectenvironment': t('Use project environment'),
             'awx.edit_projectenvironment': t('Edit project environment'),
+            'awx.approve_projectenvironment': t('Approve versions of project environment'),
             'awx.change_projectenvironment': t('Administer project environment'),
             'awx.delete_projectenvironment': t('Delete project environment'),
             'awx.view_projectenvironment': t('View project environment'),

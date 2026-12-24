@@ -5,7 +5,7 @@ import {
   usePageNavigate,
 } from '@ansible/ansible-ui-framework';
 import { ButtonVariant } from '@patternfly/react-core';
-import { PencilAltIcon, TrashIcon } from '@patternfly/react-icons';
+import { ArrowUpIcon, CodeBranchIcon, PencilAltIcon, TrashIcon } from '@patternfly/react-icons';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
@@ -36,6 +36,33 @@ export function useProjectEnvironmentActions(
           pageNavigate(AwxRoute.EditProjectEnvironment, {
             params: { id: environment.project, environment_id: environment.id },
           }),
+      },
+      {
+        type: PageActionType.Button,
+        selection: PageActionSelection.Single,
+        icon: ArrowUpIcon,
+        label: t('Promote'),
+        isDisabled: (environment) =>
+          environment.summary_fields?.last_deployment
+            ? ''
+            : t('No job has finished successfully in this environment.'),
+        onClick: ({ id }) => pageNavigate(AwxRoute.PromoteProjectEnvironment, { params: { id } }),
+      },
+      {
+        type: PageActionType.Button,
+        selection: PageActionSelection.Single,
+        icon: CodeBranchIcon,
+        label: t('Change version'),
+        isDisabled: (environment) => {
+          if (!environment.summary_fields?.user_capabilities?.change_version) {
+            return t('The version cannot be changed due to insufficient permissions.');
+          }
+          return environment.summary_fields.pending_version
+            ? t('There is already a version that waits for approval.')
+            : '';
+        },
+        onClick: ({ id }) =>
+          pageNavigate(AwxRoute.ChangeProjectEnvironmentVersion, { params: { id } }),
       },
       { type: PageActionType.Seperator },
       {

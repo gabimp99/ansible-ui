@@ -59,6 +59,8 @@ export function ProjectEnvironmentPage() {
         }}
         tabs={[
           { label: t('Details'), page: AwxRoute.ProjectEnvironmentDetails },
+          { label: t('Deployments'), page: AwxRoute.ProjectEnvironmentDeployments },
+          { label: t('Versions'), page: AwxRoute.ProjectEnvironmentVersions },
           { label: t('User Access'), page: AwxRoute.ProjectEnvironmentUserAccess },
           { label: t('Team Access'), page: AwxRoute.ProjectEnvironmentTeamAccess },
         ]}

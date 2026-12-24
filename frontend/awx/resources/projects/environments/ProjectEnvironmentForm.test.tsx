@@ -23,7 +23,21 @@ vi.mock('@ansible/ansible-ui-framework/components/DataEditor', () => ({
   DataEditor: () => null,
 }));
 
-const getEnvironment = (user_capabilities: ProjectEnvironmentCapabilities, isLocked = true) =>
+const admin = {
+  edit: true,
+  delete: true,
+  use: true,
+  admin: true,
+  change_version: true,
+  approve: true,
+};
+const editor = { ...admin, delete: false, admin: false, approve: false };
+
+const getEnvironment = (
+  user_capabilities: ProjectEnvironmentCapabilities,
+  isLocked = true,
+  needsApproval = false
+) =>
   http.get(awxAPI`/project_environments/1/`, () =>
     HttpResponse.json({
       id: 1,
@@ -35,7 +49,8 @@ const getEnvironment = (user_capabilities: ProjectEnvironmentCapabilities, isLoc
       extra_vars: 'replicas: 5',
       missing_resources: true,
       locked: isLocked,
-      protected: isLocked,
+      requires_approval: needsApproval,
+      protected: isLocked || needsApproval,
       status: 'failed',
       summary_fields: {
         project: { id: 7, name: 'Demo' },
@@ -63,7 +78,7 @@ const server = setupServer(
       summary_fields: { credential_type: { id: 1, name: 'Machine' } },
     })
   ),
-  getEnvironment({ edit: true, delete: true, use: true, admin: true })
+  getEnvironment(admin)
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
@@ -101,6 +116,7 @@ const emptyResources = {
   inventory: null,
   extra_vars: '',
   locked: false,
+  requires_approval: false,
   missing_resources: false,
 };
 const branchInput = { name: /Source control branch/ };
@@ -222,12 +238,13 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
       inventory: 8,
       extra_vars: 'replicas: 5',
       locked: true,
+      requires_approval: false,
       missing_resources: false,
     });
   });
 
   it('should only let the admins change what a protected environment protects', async () => {
-    server.use(getEnvironment({ edit: true, delete: false, use: true, admin: false }));
+    server.use(getEnvironment(editor));
     server.use(
       http.get(awxAPI`/inventories/8/`, () => HttpResponse.json({ detail: 'No' }, { status: 403 }))
     );
@@ -261,12 +278,22 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
   });
 
   it('should let editors change the branch if it is not protected, but not lock it', async () => {
-    server.use(getEnvironment({ edit: true, delete: false, use: true, admin: false }, false));
+    server.use(getEnvironment(editor, false));
     renderEdit();
     expect(await screen.findByRole('textbox', branchInput)).not.toHaveAttribute('readonly');
     expect(document.getElementById('inventory')).toBeEnabled();
     expect(screen.getByRole('checkbox', { name: /Lock the inventory/ })).toBeDisabled();
     expect(screen.queryByText('This environment is protected.')).not.toBeInTheDocument();
+  });
+
+  it('should not let anybody edit the branch if its versions need approval', async () => {
+    server.use(getEnvironment(admin, false, true));
+    renderEdit();
+    expect(await screen.findByRole('textbox', branchInput)).toHaveAttribute('readonly');
+    expect(screen.getByText(/It needs approval. Use the actions/)).toBeVisible();
+    expect(document.getElementById('inventory')).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: /Require approval/ })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: /Require approval/ })).toBeChecked();
   });
 
   it('should warn if a resource was deleted, and detach the removed credentials', async () => {

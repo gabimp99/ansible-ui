@@ -132,6 +132,7 @@ export function usePlatformRoleMetadata(): PlatformRoleMetadata {
             'awx.use_projectenvironment': t('Can use project environment'),
             'awx.add_projectenvironment': t('Can add project environment'),
             'awx.edit_projectenvironment': t('Can edit project environment'),
+            'awx.approve_projectenvironment': t('Can approve versions of project environment'),
             'awx.change_projectenvironment': t('Can administer project environment'),
             'awx.delete_projectenvironment': t('Can delete project environment'),
             'awx.view_projectenvironment': t('Can view project environment'),
@@ -213,6 +214,7 @@ export function usePlatformRoleMetadata(): PlatformRoleMetadata {
           permissions: {
             'awx.use_projectenvironment': t('Can use project environment'),
             'awx.edit_projectenvironment': t('Can edit project environment'),
+            'awx.approve_projectenvironment': t('Can approve versions of project environment'),
             'awx.change_projectenvironment': t('Can administer project environment'),
             'awx.delete_projectenvironment': t('Can delete project environment'),
             'awx.view_projectenvironment': t('Can view project environment'),
