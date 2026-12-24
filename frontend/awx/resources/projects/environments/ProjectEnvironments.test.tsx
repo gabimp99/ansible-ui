@@ -23,7 +23,7 @@ const environment = (
   scm_branch,
   summary_fields: {
     project: { id: 7, name: 'Demo' },
-    user_capabilities: { edit: canEdit, delete: canEdit },
+    user_capabilities: { edit: canEdit, delete: canEdit, use: canEdit, admin: canEdit },
   },
   status: 'successful',
   ...fields,

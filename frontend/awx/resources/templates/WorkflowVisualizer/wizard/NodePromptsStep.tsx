@@ -76,6 +76,7 @@ export function NodePromptsStep({
           <PageFormProjectEnvironmentSelect<WizardFormValues>
             name="prompt.project_environment.id"
             projectId={projectId}
+            defaultId={config.defaults?.project_environment?.id}
             helperText={
               config.defaults?.project_environment?.id && !projectEnvironmentId
                 ? t('If nothing is selected, the default environment of the template is used.')
@@ -84,6 +85,13 @@ export function NodePromptsStep({
           />
           {environmentStatus === 'loading' && (
             <Spinner size="md" aria-label={t('Loading the values of the environment')} />
+          )}
+          {environmentStatus === 'forbidden' && (
+            <Alert variant="danger" isInline title={t('You can not use this environment.')}>
+              {t(
+                'You need use permission on the environment, and on its inventory and credentials. Select another one.'
+              )}
+            </Alert>
           )}
           {environmentStatus === 'error' && (
             <Alert

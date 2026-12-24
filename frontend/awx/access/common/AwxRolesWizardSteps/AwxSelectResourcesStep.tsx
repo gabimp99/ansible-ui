@@ -14,6 +14,7 @@ import { Inventory } from '../../../interfaces/Inventory';
 import { JobTemplate } from '../../../interfaces/JobTemplate';
 import { NotificationTemplate } from '../../../interfaces/NotificationTemplate';
 import { Project } from '../../../interfaces/Project';
+import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { WorkflowJobTemplate } from '../../../interfaces/WorkflowJobTemplate';
 
 export type AwxResourceType =
@@ -24,6 +25,7 @@ export type AwxResourceType =
   | JobTemplate
   | NotificationTemplate
   | Project
+  | ProjectEnvironment
   | WorkflowJobTemplate;
 
 const resourceToEndpointMapping: { [key: string]: string } = {
@@ -34,6 +36,7 @@ const resourceToEndpointMapping: { [key: string]: string } = {
   'awx.jobtemplate': awxAPI`/job_templates/`,
   'awx.notificationtemplate': awxAPI`/notification_templates/`,
   'awx.project': awxAPI`/projects/`,
+  'awx.projectenvironment': awxAPI`/project_environments/`,
   'awx.workflowjobtemplate': awxAPI`/workflow_job_templates/`,
 };
 
@@ -56,6 +59,7 @@ export function AwxSelectResourcesStep(props: { userOrTeamName: string }) {
       'awx.jobtemplate': t('Select job templates'),
       'awx.notificationtemplate': t('Select notification templates'),
       'awx.project': t('Select projects'),
+      'awx.projectenvironment': t('Select project environments'),
       'awx.workflowjobtemplate': t('Select workflow job templates'),
     };
   }, [t]);
@@ -67,8 +71,20 @@ export function AwxSelectResourcesStep(props: { userOrTeamName: string }) {
         value: (item: AwxResourceType) => item.name,
         sort: 'name',
       },
+      // Different projects can have environments with the same name
+      ...(resourceType === 'awx.projectenvironment'
+        ? [
+            {
+              header: t('Project'),
+              type: 'text' as const,
+              value: (item: AwxResourceType) =>
+                (item as ProjectEnvironment).summary_fields.project.name,
+              sort: 'project__name',
+            },
+          ]
+        : []),
     ],
-    [t]
+    [resourceType, t]
   );
   const toolbarFilters = useMemo<IToolbarFilter[]>(
     () => [

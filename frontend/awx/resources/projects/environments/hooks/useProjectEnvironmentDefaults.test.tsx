@@ -120,6 +120,23 @@ describe('useProjectEnvironmentDefaults', () => {
     expect(await submit()).toBe(true);
   });
 
+  it('should block the form if the user can not use the environment', async () => {
+    server.use(
+      http.get(awxAPI`/job_templates/1/launch/`, () =>
+        HttpResponse.json({ ...getConfig('2'), can_use_project_environment: false })
+      )
+    );
+    const { result, select, submit } = renderDefaults();
+    select(2);
+    await waitFor(() => expect(result.current.status).toBe('forbidden'));
+    expect(result.current.form.getValues('prompt.inventory.id')).toBe(9);
+    expect(await submit()).toBe(false);
+
+    select(null);
+    expect(result.current.status).toBe('loaded');
+    expect(await submit()).toBe(true);
+  });
+
   it('should block the form if the values can not be loaded', async () => {
     const { result, select, submit } = renderDefaults();
     select(3);

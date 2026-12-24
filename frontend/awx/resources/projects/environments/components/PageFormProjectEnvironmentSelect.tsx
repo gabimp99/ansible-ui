@@ -1,4 +1,4 @@
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useCallback, useMemo } from 'react';
 import { FieldPath, FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { PageFormSingleSelectAwxResource } from '../../../../common/PageFormSingleSelectAwxResource';
@@ -10,8 +10,8 @@ import { useProjectEnvironmentsFilters } from '../hooks/useProjectEnvironmentsFi
 /**
  * A form input for selecting one of the environments of a project.
  *
- * Uses the top level endpoint and not the project sublist, because users who can only run a job
- * template are allowed to list its environments but not to read its project.
+ * Uses the top level endpoint and not the project sublist, because users can have access to an
+ * environment but not to its project. The ones that the user can see but not use are marked.
  */
 export function PageFormProjectEnvironmentSelect<
   TFieldValues extends FieldValues = FieldValues,
@@ -19,12 +19,22 @@ export function PageFormProjectEnvironmentSelect<
 >(props: {
   readonly name: TFieldName;
   readonly projectId: number;
+  /** The one that is already in the job template, which can be used without permission on it. */
+  readonly defaultId?: number | null;
   readonly helperText?: string;
   readonly additionalControls?: ReactNode;
 }) {
   const { t } = useTranslation();
   const tableColumns = useProjectEnvironmentsColumns({ disableLinks: true });
   const toolbarFilters = useProjectEnvironmentsFilters();
+  const { defaultId } = props;
+  const getDescription = useCallback(
+    (environment: ProjectEnvironment) =>
+      environment.summary_fields.user_capabilities.use || environment.id === defaultId
+        ? environment.description
+        : t('You do not have use permission on it, or on its inventory and credentials'),
+    [defaultId, t]
+  );
   const queryParams = useMemo(() => ({ project: props.projectId.toString() }), [props.projectId]);
 
   return (
@@ -42,6 +52,7 @@ export function PageFormProjectEnvironmentSelect<
       helperText={props.helperText}
       url={awxAPI`/project_environments/`}
       queryParams={queryParams}
+      getOptionDescription={getDescription}
       summaryFieldsPath="project_environment"
       tableColumns={tableColumns}
       toolbarFilters={toolbarFilters}

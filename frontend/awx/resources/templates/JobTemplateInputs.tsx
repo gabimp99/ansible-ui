@@ -183,6 +183,7 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
         <PageFormProjectEnvironmentSelect<JobTemplateForm>
           name="project_environment"
           projectId={projectId}
+          defaultId={jobtemplate?.project_environment}
           helperText={getEnvironmentHelperText(environmentDetails, t)}
           additionalControls={
             <PageFormCheckbox

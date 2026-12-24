@@ -10,7 +10,7 @@ import {
   replaceDefaultExtraVars,
 } from '../projectEnvironmentUtils';
 
-type Status = 'loaded' | 'loading' | 'error';
+type Status = 'loaded' | 'loading' | 'error' | 'forbidden';
 
 /**
  * Fills in a prompt form with the inventory, credentials, variables and branch that apply when
@@ -18,7 +18,8 @@ type Status = 'loaded' | 'loading' | 'error';
  *
  * What is in the form is sent as an override of the environment. If the values of the previous
  * environment were kept, a job could run the code of one environment on the hosts of another one.
- * For the same reason the form can not be submitted until the values are loaded.
+ * For the same reason the form can not be submitted until the values are loaded. It can not be
+ * submitted either if the user is not allowed to use the selected environment.
  */
 export function useProjectEnvironmentDefaults(
   template: JobTemplate | WorkflowJobTemplate | undefined,
@@ -34,8 +35,10 @@ export function useProjectEnvironmentDefaults(
   const templateId = template?.type === 'job_template' ? template.id : undefined;
 
   register('launch_config', {
-    validate: () =>
-      statusRef.current === 'loaded' || t('The values of the environment are not loaded.'),
+    validate: () => {
+      if (statusRef.current === 'forbidden') return t('You can not use this environment.');
+      return statusRef.current === 'loaded' || t('The values of the environment are not loaded.');
+    },
   });
 
   useEffect(() => {
@@ -51,6 +54,10 @@ export function useProjectEnvironmentDefaults(
       try {
         const launchConfig = await getJobTemplateLaunchConfig(id, environmentId);
         if (!isCurrent) return;
+        if (launchConfig.can_use_project_environment === false) {
+          updateStatus('forbidden');
+          return;
+        }
         const { defaults } = launchConfig;
         const oldConfig = getValues('launch_config');
         setValue('launch_config', launchConfig);

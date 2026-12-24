@@ -8,6 +8,7 @@ export enum AwxContentType {
   JobTemplate = 'awx.jobtemplate',
   NotificationTemplate = 'awx.notificationtemplate',
   Project = 'awx.project',
+  ProjectEnvironment = 'awx.projectenvironment',
   WorkflowJobTemplate = 'awx.workflowjobtemplate',
   Organization = SharedContentType.Organization,
   Team = SharedContentType.Team,

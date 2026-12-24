@@ -174,3 +174,23 @@ describe('useJobsColumns credentials', () => {
     expect(columnValue(column, job)).toBeUndefined();
   });
 });
+
+describe('useJobsColumns project environment', () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
+  afterAll(() => server.close());
+
+  test('links to the environment of the job', () => {
+    const { result } = renderHook(() => useJobsColumns(), { wrapper });
+    const column = result.current.find((c) => c.header === 'Project environment');
+    if (!column) throw new Error('Project environment column not found');
+    const job = testJob({
+      summary_fields: sf({
+        project_environment: { id: 5, name: 'Staging', scm_branch: 'develop' },
+      }),
+    });
+    render(<>{columnCellNode(column, job)}</>, { wrapper });
+    expect(screen.getByRole('link', { name: 'Staging' }).getAttribute('href')).toMatch(/id=5/);
+    expect(columnValue(column, job)).toBe('Staging');
+    expect(columnCellNode(column, testJob())).toBeNull();
+  });
+});

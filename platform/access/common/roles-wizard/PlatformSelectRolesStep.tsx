@@ -41,6 +41,8 @@ export function PlatformSelectRolesStep() {
         return t('Select roles to apply to all of your selected notification templates.');
       case 'awx.project':
         return t('Select roles to apply to all of your selected projects.');
+      case 'awx.projectenvironment':
+        return t('Select roles to apply to all of your selected project environments.');
       case 'awx.executionenvironment':
         return t('Select roles to apply to all of your selected execution environments.');
       case 'awx.workflowjobtemplate':

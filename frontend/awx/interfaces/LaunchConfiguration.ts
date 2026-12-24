@@ -16,6 +16,8 @@ export interface LaunchConfiguration {
   ask_scm_branch_on_launch: boolean;
   /** Only job templates have environments, workflow job templates do not send it. */
   ask_project_environment_on_launch?: boolean;
+  /** False if the user is not allowed to use the environment that this configuration is for. */
+  can_use_project_environment?: boolean;
   ask_variables_on_launch: boolean;
   ask_tags_on_launch: boolean;
   ask_diff_mode_on_launch: boolean;

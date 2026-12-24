@@ -256,8 +256,8 @@ export function InventoryDetailsInner(props: Readonly<{ inventory: InventoryWith
                 render={({ content, className }) => (
                   <Link
                     className={className}
-                    to={getPageUrl(AwxRoute.ProjectEnvironments, {
-                      params: { id: environment.project },
+                    to={getPageUrl(AwxRoute.ProjectEnvironmentDetails, {
+                      params: { id: environment.id },
                     })}
                   >
                     {content}

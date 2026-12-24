@@ -18,6 +18,13 @@ import {
   CreateProjectEnvironment,
   EditProjectEnvironment,
 } from '../../resources/projects/environments/ProjectEnvironmentForm';
+import { ProjectEnvironmentDetails } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentDetails';
+import { ProjectEnvironmentPage } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentPage';
+import { ProjectEnvironmentTeamAccess } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentTeamAccess';
+import { ProjectEnvironmentUserAccess } from '../../resources/projects/environments/ProjectEnvironmentPage/ProjectEnvironmentUserAccess';
+import { ProjectEnvironmentAddUsers } from '../../resources/projects/environments/components/ProjectEnvironmentAddUsers';
+import { ProjectEnvironmentAssignTeams } from '../../resources/projects/environments/components/ProjectEnvironmentAssignTeams';
+import { ProjectEnvironmentManageUsers } from '../../resources/projects/environments/components/ProjectEnvironmentManageUsers';
 import { ProjectEnvironments } from '../../resources/projects/environments/ProjectEnvironments';
 import { ScheduleDetails } from '../../views/schedules/SchedulePage/ScheduleDetails';
 import { SchedulePage } from '../../views/schedules/SchedulePage/SchedulePage';
@@ -53,6 +60,48 @@ export function useAwxProjectRoutes() {
           id: AwxRoute.EditProjectEnvironment,
           path: ':id/environments/:environment_id/edit',
           element: <EditProjectEnvironment />,
+        },
+        // These only have the ID of the environment, because it is all that a role assignment has
+        {
+          id: AwxRoute.ProjectEnvironmentPage,
+          path: 'environments/:id',
+          element: <ProjectEnvironmentPage />,
+          children: [
+            {
+              id: AwxRoute.ProjectEnvironmentDetails,
+              path: 'details',
+              element: <ProjectEnvironmentDetails />,
+            },
+            {
+              id: AwxRoute.ProjectEnvironmentTeamAccess,
+              path: 'team-access',
+              element: <ProjectEnvironmentTeamAccess />,
+            },
+            {
+              id: AwxRoute.ProjectEnvironmentUserAccess,
+              path: 'user-access',
+              element: <ProjectEnvironmentUserAccess />,
+            },
+            {
+              path: '',
+              element: <Navigate to="details" replace />,
+            },
+          ],
+        },
+        {
+          id: AwxRoute.ProjectEnvironmentAddUsers,
+          path: 'environments/:id/user-access/add-users',
+          element: <ProjectEnvironmentAddUsers />,
+        },
+        {
+          id: AwxRoute.ProjectEnvironmentManageUsers,
+          path: 'environments/:resource_id/user-access/:resource_type/:user_id/manage',
+          element: <ProjectEnvironmentManageUsers />,
+        },
+        {
+          id: AwxRoute.ProjectEnvironmentAssignTeams,
+          path: 'environments/:id/team-access/assign-teams',
+          element: <ProjectEnvironmentAssignTeams />,
         },
         {
           id: AwxRoute.ProjectScheduleCreate,

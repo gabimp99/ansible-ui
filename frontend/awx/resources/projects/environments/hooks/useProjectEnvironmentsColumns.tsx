@@ -24,11 +24,7 @@ export function useProjectEnvironmentsColumns(options?: {
 
   const nameTo = useCallback(
     (environment: ProjectEnvironment) =>
-      environment.summary_fields?.user_capabilities?.edit
-        ? getPageUrl(AwxRoute.EditProjectEnvironment, {
-            params: { id: environment.project, environment_id: environment.id },
-          })
-        : '',
+      getPageUrl(AwxRoute.ProjectEnvironmentDetails, { params: { id: environment.id } }),
     [getPageUrl]
   );
   const idColumn = useIdColumn<ProjectEnvironment>();

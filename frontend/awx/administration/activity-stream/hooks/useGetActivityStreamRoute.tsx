@@ -14,6 +14,8 @@ export function useGetActivityStreamRoute(resource?: string | null): AwxRoute | 
       return AwxRoute.WorkflowJobTemplateDetails;
     case 'project':
       return AwxRoute.ProjectDetails;
+    case 'project_environment':
+      return AwxRoute.ProjectEnvironmentDetails;
     case 'inventory':
       return AwxRoute.InventoryDetails;
     case 'inventory_source':

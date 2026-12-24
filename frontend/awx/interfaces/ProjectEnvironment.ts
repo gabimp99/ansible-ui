@@ -19,6 +19,11 @@ export interface ProjectEnvironment {
   missing_resources: boolean;
   /** Jobs always use its inventory and branch, others can not be provided on launch. */
   locked: boolean;
+  /**
+   * It is locked, or a locked inventory only allows some environments and this is one of them. Only
+   * its admins can change its branch and inventory.
+   */
+  protected: boolean;
   /** Result of the last update of its branch, which is how its playbooks are known. */
   status: 'never updated' | 'pending' | 'successful' | 'failed';
   created: string;
@@ -39,6 +44,10 @@ export interface ProjectEnvironment {
     user_capabilities: {
       edit: boolean;
       delete: boolean;
+      /** Can select it to run a job, a schedule or a workflow node. */
+      use: boolean;
+      /** Can lock and unlock it, change what is protected, and manage who has access. */
+      admin: boolean;
     };
   };
 }

@@ -49,9 +49,12 @@ export function PageFormSingleSelectAwxResource<
     summaryFieldsPath?: string;
     noResultsMessage?: React.ReactNode;
     enableBrowse?: boolean;
+    /** Text below the name of each option. Its description is used by default. */
+    getOptionDescription?: (resource: Resource) => string | null | undefined;
   }>
 ) {
   const id = useID(props);
+  const { getOptionDescription } = props;
   const resourceObject = useWatch<ResourceType, 'resource'>({
     name: 'resource',
   });
@@ -88,7 +91,9 @@ export function PageFormSingleSelectAwxResource<
             response.results?.map((resource) => ({
               label: resource.name,
               value: resource.id as PathValue<FormData, Name>,
-              description: resource.description,
+              description: getOptionDescription
+                ? getOptionDescription(resource)
+                : resource.description,
             })) ?? [],
           next: response.results[response.results.length - 1]?.name,
         };
@@ -103,7 +108,7 @@ export function PageFormSingleSelectAwxResource<
         throw error;
       }
     },
-    [props.url, props.queryParams]
+    [props.url, props.queryParams, getOptionDescription]
   );
 
   const [_, setDialog] = usePageDialog();

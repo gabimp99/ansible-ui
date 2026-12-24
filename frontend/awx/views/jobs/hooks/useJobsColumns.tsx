@@ -100,6 +100,25 @@ export function useJobsColumns(options?: { disableSort?: boolean; disableLinks?:
         dashboard: 'hidden',
       },
       {
+        header: t('Project environment'),
+        helpText: t('The environment of the project that the job used.'),
+        cell: (job: UnifiedJob) =>
+          job.summary_fields?.project_environment ? (
+            <Link
+              to={getPageUrl(AwxRoute.ProjectEnvironmentDetails, {
+                params: { id: job.summary_fields.project_environment.id },
+              })}
+            >
+              {job.summary_fields.project_environment.name}
+            </Link>
+          ) : null,
+        value: (job: UnifiedJob) => job.summary_fields?.project_environment?.name,
+        card: 'hidden',
+        list: 'secondary',
+        modal: ColumnModalOption.hidden,
+        dashboard: 'hidden',
+      },
+      {
         header: t('Labels'),
         type: 'labels',
         helpText: t('Labels used to describe job.'),

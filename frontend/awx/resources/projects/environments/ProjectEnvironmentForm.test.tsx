@@ -7,8 +7,11 @@ import { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { awxAPI } from '../../../common/api/awx-utils';
+import type { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { CreateProjectEnvironment, EditProjectEnvironment } from './ProjectEnvironmentForm';
+
+type ProjectEnvironmentCapabilities = ProjectEnvironment['summary_fields']['user_capabilities'];
 
 const pageNavigate = vi.fn();
 vi.mock('@ansible/ansible-ui-framework', async (importOriginal) => ({
@@ -19,6 +22,29 @@ vi.mock('@ansible/ansible-ui-framework', async (importOriginal) => ({
 vi.mock('@ansible/ansible-ui-framework/components/DataEditor', () => ({
   DataEditor: () => null,
 }));
+
+const getEnvironment = (user_capabilities: ProjectEnvironmentCapabilities, isLocked = true) =>
+  http.get(awxAPI`/project_environments/1/`, () =>
+    HttpResponse.json({
+      id: 1,
+      name: 'Production',
+      description: 'Live',
+      project: 7,
+      scm_branch: 'v1.2',
+      inventory: 8,
+      extra_vars: 'replicas: 5',
+      missing_resources: true,
+      locked: isLocked,
+      protected: isLocked,
+      status: 'failed',
+      summary_fields: {
+        project: { id: 7, name: 'Demo' },
+        inventory: { id: 8, name: 'Production servers' },
+        credentials: [{ id: 11, name: 'Production SSH', credential_type: 1 }],
+        user_capabilities,
+      },
+    })
+  );
 
 const server = setupServer(
   ...['inventories', 'credentials', 'credential_types'].flatMap((resource) => [
@@ -37,25 +63,7 @@ const server = setupServer(
       summary_fields: { credential_type: { id: 1, name: 'Machine' } },
     })
   ),
-  http.get(awxAPI`/project_environments/1/`, () =>
-    HttpResponse.json({
-      id: 1,
-      name: 'Production',
-      description: 'Live',
-      project: 7,
-      scm_branch: 'v1.2',
-      inventory: 8,
-      extra_vars: 'replicas: 5',
-      missing_resources: true,
-      locked: true,
-      status: 'failed',
-      summary_fields: {
-        project: { id: 7, name: 'Demo' },
-        inventory: { id: 8, name: 'Production servers' },
-        credentials: [{ id: 11, name: 'Production SSH', credential_type: 1 }],
-      },
-    })
-  )
+  getEnvironment({ edit: true, delete: true, use: true, admin: true })
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
@@ -98,7 +106,7 @@ const emptyResources = {
 const branchInput = { name: /Source control branch/ };
 
 describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
-  it('should create the environment in the project and go back to the list', async () => {
+  it('should create the environment in the project and show it', async () => {
     let body: unknown;
     server.use(
       http.post(awxAPI`/projects/7/environments/`, async ({ request }) => {
@@ -113,8 +121,8 @@ describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Create environment' }));
 
     await waitFor(() =>
-      expect(pageNavigate).toHaveBeenCalledWith(AwxRoute.ProjectEnvironments, {
-        params: { id: '7' },
+      expect(pageNavigate).toHaveBeenCalledWith(AwxRoute.ProjectEnvironmentDetails, {
+        params: { id: '3' },
       })
     );
     expect(body).toEqual({
@@ -216,6 +224,49 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
       locked: true,
       missing_resources: false,
     });
+  });
+
+  it('should only let the admins change what a protected environment protects', async () => {
+    server.use(getEnvironment({ edit: true, delete: false, use: true, admin: false }));
+    server.use(
+      http.get(awxAPI`/inventories/8/`, () => HttpResponse.json({ detail: 'No' }, { status: 403 }))
+    );
+    let body: unknown;
+    server.use(
+      http.patch(awxAPI`/project_environments/1/`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 1 });
+      })
+    );
+    const user = userEvent.setup();
+    renderEdit();
+    expect(await screen.findByText('This environment is protected.')).toBeVisible();
+    expect(screen.getByRole('textbox', branchInput)).toHaveAttribute('readonly');
+    expect(screen.getByRole('checkbox', { name: /Lock the inventory/ })).toBeDisabled();
+    expect(document.getElementById('inventory')).toBeDisabled();
+    expect(screen.getByText('Production servers')).toBeVisible();
+
+    const description = screen.getByRole('textbox', { name: /Description/ });
+    await user.clear(description);
+    await user.type(description, 'New');
+    await user.click(screen.getByRole('button', { name: 'Save environment' }));
+    await waitFor(() => expect(pageNavigate).toHaveBeenCalled());
+    // The values that can not be changed are sent as they were
+    expect(body).toMatchObject({
+      description: 'New',
+      scm_branch: 'v1.2',
+      inventory: 8,
+      locked: true,
+    });
+  });
+
+  it('should let editors change the branch if it is not protected, but not lock it', async () => {
+    server.use(getEnvironment({ edit: true, delete: false, use: true, admin: false }, false));
+    renderEdit();
+    expect(await screen.findByRole('textbox', branchInput)).not.toHaveAttribute('readonly');
+    expect(document.getElementById('inventory')).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: /Lock the inventory/ })).toBeDisabled();
+    expect(screen.queryByText('This environment is protected.')).not.toBeInTheDocument();
   });
 
   it('should warn if a resource was deleted, and detach the removed credentials', async () => {

@@ -3,7 +3,6 @@ import {
   PageFormDataEditor,
   PageHeader,
   PageLayout,
-  useGetPageUrl,
   usePageNavigate,
 } from '@ansible/ansible-ui-framework';
 import { PageFormSection } from '@ansible/ansible-ui-framework/PageForm/Utils/PageFormSection';
@@ -28,6 +27,7 @@ import { Project } from '../../../interfaces/Project';
 import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { PageFormInventorySelect } from '../../inventories/components/PageFormInventorySelect';
+import { useProjectEnvironmentBreadcrumbs } from './hooks/useProjectEnvironmentBreadcrumbs';
 
 const acceptableCredentialKinds = ['ssh', 'vault', 'cloud', 'net', 'kubernetes'];
 
@@ -37,18 +37,6 @@ type ProjectEnvironmentFields = Pick<
 > & { credentials: { id: number; name: string }[] };
 type ProjectEnvironmentPayload = Omit<ProjectEnvironmentFields, 'credentials'> &
   Pick<ProjectEnvironment, 'missing_resources'>;
-
-function useProjectEnvironmentBreadcrumbs(projectId: string, projectName: string, title: string) {
-  const { t } = useTranslation();
-  const getPageUrl = useGetPageUrl();
-  const params = { id: projectId };
-  return [
-    { label: t('Projects'), to: getPageUrl(AwxRoute.Projects) },
-    { label: projectName, to: getPageUrl(AwxRoute.ProjectDetails, { params }) },
-    { label: t('Environments'), to: getPageUrl(AwxRoute.ProjectEnvironments, { params }) },
-    { label: title },
-  ];
-}
 
 export function CreateProjectEnvironment() {
   const { t } = useTranslation();
@@ -60,7 +48,10 @@ export function CreateProjectEnvironment() {
   const updateCredentials = useUpdateCredentials();
   const createdId = useRef<string>(undefined);
   const title = t('Create environment');
-  const breadcrumbs = useProjectEnvironmentBreadcrumbs(id, project?.name ?? '', title);
+  const breadcrumbs = useProjectEnvironmentBreadcrumbs(
+    { project: { id, name: project?.name } },
+    { label: title }
+  );
   const goToList = () => pageNavigate(AwxRoute.ProjectEnvironments, { params: { id } });
 
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
@@ -73,7 +64,7 @@ export function CreateProjectEnvironment() {
       createdId.current = environment.id.toString();
     }
     await updateCredentials(createdId.current, [], credentials);
-    goToList();
+    pageNavigate(AwxRoute.ProjectEnvironmentDetails, { params: { id: createdId.current } });
   };
 
   if (error) return <AwxError error={error} handleRefresh={refresh} />;
@@ -116,11 +107,11 @@ export function EditProjectEnvironment() {
   const updateCredentials = useUpdateCredentials();
   const title = t('Edit {{environmentName}}', { environmentName: environment?.name ?? '' });
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(
-    id,
-    environment?.summary_fields?.project?.name ?? '',
-    title
+    { project: { id, name: environment?.summary_fields?.project?.name }, environment },
+    { label: title }
   );
-  const goToList = () => pageNavigate(AwxRoute.ProjectEnvironments, { params: { id } });
+  const goToDetails = () =>
+    pageNavigate(AwxRoute.ProjectEnvironmentDetails, { params: { id: environment_id } });
 
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
     const { credentials, ...fields } = getPayload(values);
@@ -131,7 +122,7 @@ export function EditProjectEnvironment() {
       credentials
     );
     await patchRequest(awxAPI`/project_environments/${environment_id}/`, fields);
-    goToList();
+    goToDetails();
   };
 
   if (error) return <AwxError error={error} handleRefresh={refresh} />;
@@ -143,7 +134,7 @@ export function EditProjectEnvironment() {
       <AwxPageForm<ProjectEnvironmentFields>
         submitText={t('Save environment')}
         onSubmit={onSubmit}
-        onCancel={goToList}
+        onCancel={goToDetails}
         defaultValue={{
           name: environment.name,
           description: environment.description,
@@ -168,6 +159,13 @@ export function EditProjectEnvironment() {
             </Alert>
           </PageFormSection>
         )}
+        {environment.protected && !environment.summary_fields.user_capabilities.admin && (
+          <PageFormSection singleColumn>
+            <Alert variant="info" isInline title={t('This environment is protected.')}>
+              {t('Only the admins of the environment can change its branch and its inventory.')}
+            </Alert>
+          </PageFormSection>
+        )}
         {environment.status === 'failed' && (
           <PageFormSection singleColumn>
             <Alert
@@ -183,7 +181,7 @@ export function EditProjectEnvironment() {
             </Alert>
           </PageFormSection>
         )}
-        <ProjectEnvironmentInputs />
+        <ProjectEnvironmentInputs environment={environment} />
       </AwxPageForm>
     </PageLayout>
   );
@@ -214,8 +212,12 @@ function useUpdateCredentials() {
   };
 }
 
-function ProjectEnvironmentInputs() {
+function ProjectEnvironmentInputs({ environment }: { readonly environment?: ProjectEnvironment }) {
   const { t } = useTranslation();
+  // The user who creates an environment is its admin
+  const isAdmin = !environment || environment.summary_fields.user_capabilities.admin;
+  const adminsOnly = t('Only the admins of the environment can change this.');
+  const isProtected = Boolean(environment?.protected) && !isAdmin;
   const isLocked = useWatch<ProjectEnvironmentFields, 'locked'>({ name: 'locked' });
   return (
     <>
@@ -234,6 +236,8 @@ function ProjectEnvironmentInputs() {
         )}
         placeholder={t('Enter branch, tag or commit')}
         isRequired
+        isReadOnly={isProtected}
+        helperText={isProtected ? adminsOnly : undefined}
       />
       <PageFormTextArea<ProjectEnvironmentFields>
         name="description"
@@ -243,6 +247,9 @@ function ProjectEnvironmentInputs() {
       <PageFormInventorySelect<ProjectEnvironmentFields>
         name="inventory"
         isRequired={isLocked}
+        isDisabled={isProtected ? adminsOnly : undefined}
+        // The select can not show the name to users who do not have access to the inventory
+        helperText={isProtected ? environment?.summary_fields.inventory?.name : undefined}
         labelHelp={t(
           'Inventory to use instead of the one of the job template. If nothing is selected, the one of the job template is used.'
         )}
@@ -264,8 +271,10 @@ function ProjectEnvironmentInputs() {
           label={t('Lock the inventory and the branch')}
           labelHelpTitle={t('Lock the inventory and the branch')}
           labelHelp={t(
-            'Jobs in this environment always use its inventory and its branch. Launches, schedules and workflows can not provide others, so each version of the code only runs on the machines it is meant for.'
+            'Jobs in this environment always use its inventory and its branch. Launches, schedules and workflows can not provide others, so each version of the code only runs on the machines it is meant for. Only the admins of the environment can change this option and, while it is locked, its inventory and its branch.'
           )}
+          isDisabled={!isAdmin}
+          description={isAdmin ? undefined : adminsOnly}
         />
         <PageFormDataEditor<ProjectEnvironmentFields>
           name="extra_vars"

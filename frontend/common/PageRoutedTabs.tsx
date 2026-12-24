@@ -7,7 +7,13 @@ import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-
 import { getPersistentFilters } from './PersistentFilters';
 
 export function PageRoutedTabs(props: {
-  backTab?: { label: string; page: string; persistentFilterKey: string };
+  backTab?: {
+    label: string;
+    page: string;
+    persistentFilterKey: string;
+    // Use if the page to go back to needs other params than the tabs
+    params?: { [key: string]: string | number | undefined };
+  };
   tabs: ({ label: string; page: string; dataCy?: string } | false)[];
   params?: { [key: string]: string | number | undefined };
   // Use to pass data to tab's component. To access data in that component use useOutletContext()
@@ -56,7 +62,8 @@ export function PageRoutedTabs(props: {
   ) => {
     event.preventDefault();
     if (eventKey === props.backTab?.page) {
-      void navigate(getPageUrl(eventKey.toString(), { params: props.params, query }));
+      const params = props.backTab?.params ?? props.params;
+      void navigate(getPageUrl(eventKey.toString(), { params, query }));
     } else {
       pageNavigate(eventKey.toString(), { params: props.params, query: sharedQueryKeysObj });
     }

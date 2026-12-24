@@ -59,13 +59,13 @@ describe('useJobsFilters', () => {
     await waitFor(
       () => {
         expect(result.current).toBeDefined();
-        expect(result.current.length).toEqual(28);
+        expect(result.current.length).toEqual(29);
       },
       { timeout: 10000 }
     );
 
-    // 24 filterable fields from API + 4 additional filters (search, labels, launched-by, limit) = 28 total
-    expect(result.current).toHaveLength(28);
+    // 24 filterable fields from API + 5 additional filters (search, labels, launched-by, limit, project environment) = 29 total
+    expect(result.current).toHaveLength(29);
   });
 
   test('Includes launched-by filter', { timeout: 15000 }, async () => {
@@ -163,5 +163,15 @@ describe('useJobsFilters', () => {
       'hybrid-node.example.com',
     ]);
     expect(controllerQuery).not.toContain('controller_node=42');
+  });
+
+  test('filters by project environment', async () => {
+    const { result } = renderHook(() => useJobsFilters());
+    await waitFor(() =>
+      expect(result.current.find((filter) => filter.key === 'project-environment')).toMatchObject({
+        label: 'Project environment',
+        query: 'job__project_environment__name__icontains',
+      })
+    );
   });
 });

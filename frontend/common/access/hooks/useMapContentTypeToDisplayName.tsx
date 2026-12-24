@@ -50,6 +50,9 @@ export function useMapContentTypeToDisplayName() {
         null: options?.isTitleCase ? t('System') : t('system'),
         organization: options?.isTitleCase ? t('Organization') : t('organization'),
         project: options?.isTitleCase ? t('Project') : t('project'),
+        projectenvironment: options?.isTitleCase
+          ? t('Project Environment')
+          : t('project environment'),
         rulebook: options?.isTitleCase ? t('Rulebook') : t('rulebook'),
         rulebookprocess: options?.isTitleCase ? t('Rulebook Process') : t('rulebook process'),
         system: options?.isTitleCase ? t('System') : t('system'),

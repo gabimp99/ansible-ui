@@ -48,6 +48,9 @@ export function useGetLinkToResourcePage(name?: string | undefined) {
           params: { id: objectId },
         }),
         'awx.project': getPageUrl(AwxRoute.ProjectDetails, { params: { id: objectId } }),
+        'awx.projectenvironment': getPageUrl(AwxRoute.ProjectEnvironmentDetails, {
+          params: { id: objectId },
+        }),
         'galaxy.namespace': getPageUrl(HubRoute.NamespaceDetails, {
           params: { id: name ?? objectId },
         }),

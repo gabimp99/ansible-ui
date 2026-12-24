@@ -164,7 +164,15 @@ export function TemplateDetails(props: { templateId?: string; disableScroll?: bo
           'Environment of the project that jobs use by default. If it has an inventory, credentials or variables, they are used instead of the ones of this template.'
         )}
       >
-        {formatProjectEnvironment(summaryFields.project_environment)}
+        {summaryFields.project_environment && (
+          <Link
+            to={getPageUrl(AwxRoute.ProjectEnvironmentDetails, {
+              params: { id: summaryFields.project_environment.id },
+            })}
+          >
+            {formatProjectEnvironment(summaryFields.project_environment)}
+          </Link>
+        )}
       </PageDetail>
       <PageDetail label={t('Source control branch')}>{template.scm_branch}</PageDetail>
       <PageDetail

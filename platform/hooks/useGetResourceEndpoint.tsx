@@ -30,6 +30,7 @@ export function useGetResourceEndpoint(
       'awx.jobtemplate': awxAPI`/job_templates/`,
       'awx.notificationtemplate': awxAPI`/notification_templates/`,
       'awx.project': awxAPI`/projects/`,
+      'awx.projectenvironment': awxAPI`/project_environments/`,
       'awx.workflowjobtemplate': awxAPI`/workflow_job_templates/`,
       'galaxy.namespace': hubAPI`/pulp/api/v3/pulp_ansible/namespaces/`,
       'galaxy.ansiblerepository': pulpAPI`/repositories/ansible/ansible/`,
