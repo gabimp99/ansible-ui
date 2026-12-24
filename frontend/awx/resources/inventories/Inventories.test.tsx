@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter } from 'react-router-dom';
@@ -28,6 +28,7 @@ const mockInventories = {
       type: 'inventory',
       name: 'Test Inventory',
       kind: '',
+      locked: true,
       description: 'Test inventory',
       has_inventory_sources: true,
       summary_fields: {
@@ -108,5 +109,17 @@ describe('Inventories', () => {
       expect(screen.getByRole('grid')).toBeInTheDocument();
       expect(screen.getByText('Demo Inventory')).toBeInTheDocument();
     });
+  });
+
+  it('should mark the locked inventories', async () => {
+    render(
+      <MemoryRouter>
+        <Inventories />
+      </MemoryRouter>
+    );
+    const locked = await screen.findByRole('row', { name: /Test Inventory/ });
+    expect(within(locked).getByTitle('Locked')).toBeInTheDocument();
+    const other = screen.getByRole('row', { name: /Demo Inventory/ });
+    expect(within(other).queryByTitle('Locked')).not.toBeInTheDocument();
   });
 });

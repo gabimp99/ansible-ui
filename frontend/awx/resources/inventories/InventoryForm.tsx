@@ -34,8 +34,10 @@ import { getAddedAndRemoved } from '../../common/util/getAddedAndRemoved';
 import { InstanceGroup } from '../../interfaces/InstanceGroup';
 import { Inventory } from '../../interfaces/Inventory';
 import { Label } from '../../interfaces/Label';
+import { ProjectEnvironment } from '../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../main/AwxRoutes';
 import { ConstructedInventoryHint } from './components/ConstructedInventoryHint';
+import { InventoryLockInputs } from './components/InventoryLockInputs';
 import { LabelHelp } from './components/LabelHelp';
 import { useInventoriesColumns } from './hooks/useInventoriesColumns';
 import { useInventoriesFilters } from './hooks/useInventoriesFilters';
@@ -46,6 +48,7 @@ export type InventoryCreate = Inventory & {
   labels: Label[];
   inventories?: Inventory[];
   inputInventories?: InputInventory[];
+  allowedEnvironments?: ProjectEnvironment[];
 };
 
 const kinds: { [key: string]: string } = {
@@ -61,7 +64,7 @@ export function CreateInventory(props: { inventoryKind: '' | 'constructed' | 'sm
   const postRequest = usePostRequest<Inventory, Inventory>();
 
   const onSubmit: PageFormSubmitHandler<InventoryCreate> = async (data) => {
-    const { instanceGroups, ...inventory } = data;
+    const { instanceGroups, allowedEnvironments, ...inventory } = data;
 
     let inputInventories: InputInventory[] = [];
     if (props.inventoryKind === 'constructed') {
@@ -77,6 +80,8 @@ export function CreateInventory(props: { inventoryKind: '' | 'constructed' | 'sm
     // Update new inventory with selected instance groups
     if (instanceGroups?.length > 0)
       promises.push(submitInstanceGroups(newInventory, instanceGroups ?? [], []));
+
+    promises.push(submitAllowedEnvironments(newInventory, allowedEnvironments ?? [], []));
 
     // Update new inventory with selected input inventories
     if (
@@ -113,6 +118,8 @@ export function CreateInventory(props: { inventoryKind: '' | 'constructed' | 'sm
           name: '',
           description: '',
           instanceGroups: [],
+          locked: false,
+          allowedEnvironments: [],
           variables: '---\n',
         }
       : inventoryKind === 'constructed'
@@ -121,6 +128,8 @@ export function CreateInventory(props: { inventoryKind: '' | 'constructed' | 'sm
             name: '',
             description: '',
             instanceGroups: [],
+            locked: false,
+            allowedEnvironments: [],
             inputInventories: [],
             verbosity: 0,
             update_cache_timeout: 0,
@@ -133,6 +142,8 @@ export function CreateInventory(props: { inventoryKind: '' | 'constructed' | 'sm
             name: '',
             description: '',
             instanceGroups: [],
+            locked: false,
+            allowedEnvironments: [],
             labels: [],
             variables: '---\n',
             prevent_instance_group_fallback: false,
@@ -191,11 +202,19 @@ export function EditInventory() {
     isLoading: inputInventoriesLoading,
   } = useAwxGetAllPages<InputInventory>(inputInventoriesUrl);
 
+  const {
+    results: allowedEnvironmentsResults,
+    error: allowedEnvironmentsError,
+    isLoading: allowedEnvironmentsLoading,
+  } = useAwxGetAllPages<ProjectEnvironment>(
+    awxAPI`/inventories/${id.toString()}/allowed_environments/`
+  );
+
   // Fetch instance groups associated with the inventory
   const originalInstanceGroups = igResponse?.results;
 
   const onSubmit: PageFormSubmitHandler<InventoryCreate> = async (data) => {
-    const { labels, instanceGroups, ...editedInventory } = data;
+    const { labels, instanceGroups, allowedEnvironments, ...editedInventory } = data;
 
     let inputInventories: InputInventory[] = [];
     if (params.inventory_type === 'constructed_inventory') {
@@ -212,6 +231,13 @@ export function EditInventory() {
     // Update inventory with selected instance groups
     promises.push(
       submitInstanceGroups(updatedInventory, instanceGroups ?? [], originalInstanceGroups ?? [])
+    );
+    promises.push(
+      submitAllowedEnvironments(
+        updatedInventory,
+        allowedEnvironments ?? [],
+        allowedEnvironmentsResults ?? []
+      )
     );
 
     if (
@@ -243,9 +269,18 @@ export function EditInventory() {
 
   const inputInventoriesReady =
     params.inventory_type === 'constructed_inventory' ? !inputInventoriesLoading : true;
-  const isLoaded = !!(inventory && igResponse && inputInventoriesReady);
+  const isLoaded = !!(
+    inventory &&
+    igResponse &&
+    inputInventoriesReady &&
+    !allowedEnvironmentsLoading
+  );
 
-  const isError = inventoryRequest.error || iGroupsRequest.error || inputInventoriesError;
+  const isError =
+    inventoryRequest.error ||
+    iGroupsRequest.error ||
+    inputInventoriesError ||
+    allowedEnvironmentsError;
 
   if (!isLoaded || !inventory || isError) {
     return (
@@ -260,6 +295,7 @@ export function EditInventory() {
         {inventoryRequest.error && <AwxError error={inventoryRequest.error} />}
         {iGroupsRequest.error && <AwxError error={iGroupsRequest.error} />}
         {inputInventoriesError && <AwxError error={inputInventoriesError} />}
+        {allowedEnvironmentsError && <AwxError error={allowedEnvironmentsError} />}
       </PageLayout>
     );
   }
@@ -306,7 +342,7 @@ export function EditInventory() {
             params: { id, inventory_type: kinds[inventory.kind] },
           })
         }
-        defaultValue={defaultValue}
+        defaultValue={{ ...defaultValue, allowedEnvironments: allowedEnvironmentsResults ?? [] }}
         optionsUrl={
           inventory.kind === 'constructed'
             ? awxAPI`/constructed_inventories/`
@@ -502,6 +538,7 @@ function InventoryInputs(props: { inventoryKind: string }) {
           />
         </PageFormGroup>
       )}
+      <InventoryLockInputs />
     </>
   );
 }
@@ -557,6 +594,19 @@ async function submitInstanceGroups(
 
   const results = await Promise.all([...disassociationPromises, ...associationPromises]);
   return results;
+}
+
+async function submitAllowedEnvironments(
+  inventory: Inventory,
+  currentEnvironments: ProjectEnvironment[],
+  originalEnvironments: ProjectEnvironment[]
+) {
+  const { added, removed } = getAddedAndRemoved(originalEnvironments, currentEnvironments);
+  const url = awxAPI`/inventories/${inventory.id.toString()}/allowed_environments/`;
+  await Promise.all([
+    ...removed.map(({ id }) => postRequest(url, { id, disassociate: true })),
+    ...added.map(({ id }) => postRequest(url, { id })),
+  ]);
 }
 
 export async function submitInputInventories(

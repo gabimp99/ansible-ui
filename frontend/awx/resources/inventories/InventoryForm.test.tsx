@@ -261,6 +261,10 @@ const organizationResponse = {
 };
 
 const server = setupServer(
+  http.get(
+    ({ request }) => request.url.includes('/allowed_environments/'),
+    () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })
+  ),
   http.options(
     ({ request }) => request.url.includes('/organizations/'),
     () => HttpResponse.json({ actions: { GET: {}, POST: {} } })
@@ -3389,5 +3393,64 @@ describe('loadInputInventories', () => {
     expect(result).toEqual([
       { id: 60, url: '/api/v2/inventories/999/', type: 'inventory', name: '' },
     ]);
+  });
+});
+
+describe('Locked inventories', () => {
+  const production = {
+    id: 5,
+    name: 'Production',
+    project: 7,
+    summary_fields: { project: { id: 7, name: 'Web shop' } },
+  };
+  const setup = () => {
+    const requests: { path: string; body: unknown }[] = [];
+    const record = async ({ request }: { request: Request }) => {
+      requests.push({ path: new URL(request.url).pathname, body: await request.json() });
+      return HttpResponse.json({ ...mockInventory, id: 1 });
+    };
+    server.use(
+      http.get(
+        ({ request }) => request.url.includes('/allowed_environments/'),
+        () => HttpResponse.json({ count: 1, next: null, previous: null, results: [production] })
+      ),
+      http.get(
+        ({ request }) => new URL(request.url).pathname.endsWith('/inventories/1/'),
+        () => HttpResponse.json({ ...mockInventory, locked: true })
+      ),
+      http.patch('*', record),
+      http.post('*', record)
+    );
+    render(
+      <MemoryRouter initialEntries={['/inventories/inventory/1/edit']}>
+        <Routes>
+          <Route path="/inventories/:inventory_type/:id/edit" element={<EditInventory />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    return requests;
+  };
+
+  it('should only show the environments if it is locked', async () => {
+    setup();
+    const lock = await screen.findByRole('checkbox', { name: /Lock the inventory/ });
+    expect(lock).toBeChecked();
+    expect(screen.getByTestId('allowed-environments')).toBeInTheDocument();
+    await userEvent.click(lock);
+    expect(screen.queryByTestId('allowed-environments')).not.toBeInTheDocument();
+  });
+
+  it('should attach and detach the environments that changed', async () => {
+    const requests = setup();
+    // The mocked input replaces the selection with the item 10
+    await userEvent.click(await screen.findByTestId('allowed-environments'));
+    await userEvent.click(screen.getByRole('button', { name: /save inventory/i }));
+    await waitFor(() => expect(mockPageNavigate).toHaveBeenCalled());
+    const patch = requests.find(({ path }) => path.endsWith('/inventories/1/'));
+    expect(patch?.body).toMatchObject({ locked: true });
+    expect(patch?.body).not.toHaveProperty('allowedEnvironments');
+    expect(
+      requests.filter(({ path }) => path.endsWith('/allowed_environments/')).map(({ body }) => body)
+    ).toEqual([{ id: 5, disassociate: true }, { id: 10 }]);
   });
 });

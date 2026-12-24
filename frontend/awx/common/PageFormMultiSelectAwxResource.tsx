@@ -40,10 +40,12 @@ export function PageFormMultiSelectAwxResource<
   compareOptionValues?: (a: Value, b: Value) => boolean;
   validate?: (items: Value[]) => Promise<string | undefined>;
   formatLabel?: (item: Resource) => string;
+  /** Label of the selected items, which is the name by default. */
+  formatSelectedLabel?: (item: Resource) => string;
   disableClearChips?: boolean;
   disableClearSelection?: boolean;
 }) {
-  const { formatLabel = undefined } = props;
+  const { formatLabel = undefined, formatSelectedLabel } = props;
   const id = useID(props);
 
   const queryOptions = useCallback<PageAsyncSelectOptionsFn<PathValue<FormData, Name>>>(
@@ -132,11 +134,11 @@ export function PageFormMultiSelectAwxResource<
   const queryLabel = useCallback(
     (value: Value) => {
       if (value.name) {
-        return value.name as ReactNode;
+        return (formatSelectedLabel ? formatSelectedLabel(value) : value.name) as ReactNode;
       }
       return <AsyncQueryLabel url={props.url.split('?')[0]} id={value.id} />;
     },
-    [props.url]
+    [props.url, formatSelectedLabel]
   );
 
   return (

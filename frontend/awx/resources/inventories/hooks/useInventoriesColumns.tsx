@@ -1,4 +1,4 @@
-import { ITableColumn, useGetPageUrl } from '@ansible/ansible-ui-framework';
+import { ITableColumn, TextCell, useGetPageUrl } from '@ansible/ansible-ui-framework';
 import { StatusCell } from '@ansible/common-ui/Status';
 import {
   useCreatedColumn,
@@ -9,6 +9,7 @@ import {
   useOrganizationNameColumn,
 } from '@ansible/common-ui/columns';
 import { Tooltip } from '@patternfly/react-core';
+import { LockIcon } from '@patternfly/react-icons';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inventory } from '../../../interfaces/Inventory';
@@ -31,10 +32,25 @@ export function useInventoriesColumns(options?: { disableSort?: boolean; disable
     },
     [getPageUrl]
   );
-  const nameColumn = useNameColumn({
+  const baseNameColumn = useNameColumn<Inventory>({
     ...options,
     to: nameTo,
   });
+  const nameColumn = useMemo<ITableColumn<Inventory>>(
+    () => ({
+      ...baseNameColumn,
+      type: undefined,
+      value: (inventory) => inventory.name,
+      cell: (inventory) => (
+        <TextCell
+          text={inventory.name}
+          to={options?.disableLinks ? undefined : nameTo(inventory)}
+          icon={inventory.locked ? <LockIcon title={t('Locked')} /> : undefined}
+        />
+      ),
+    }),
+    [baseNameColumn, nameTo, options?.disableLinks, t]
+  );
   const createdColumn = useCreatedColumn(options);
   const descriptionColumn = useDescriptionColumn();
   const modifiedColumn = useModifiedColumn(options);

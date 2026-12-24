@@ -270,3 +270,36 @@ describe('InventoryDetails', () => {
     expect(screen.queryByText('Last job status')).not.toBeInTheDocument();
   });
 });
+
+describe('Locked inventory', () => {
+  it('should show the allowed environments', async () => {
+    server.use(
+      http.get(
+        ({ request }) => request.url.includes('/inventories/9/allowed_environments/'),
+        () =>
+          HttpResponse.json({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: 5,
+                name: 'Production',
+                project: 7,
+                summary_fields: { project: { id: 7, name: 'Web shop' } },
+              },
+            ],
+          })
+      )
+    );
+    renderInventoryDetails({ ...baseInventory, locked: true });
+    expect(await screen.findByText('Production (Web shop)')).toBeInTheDocument();
+    expect(screen.getByText('Lock the inventory')).toBeInTheDocument();
+  });
+
+  it('should not show them if it is not locked', async () => {
+    renderInventoryDetails(baseInventory);
+    expect(await screen.findByText('test inventory')).toBeInTheDocument();
+    expect(screen.queryByText('Allowed environments')).not.toBeInTheDocument();
+  });
+});

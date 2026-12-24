@@ -43,6 +43,8 @@ export interface CommonInventory
   total_inventory_sources: number;
   variables: string;
   opa_query_path: string;
+  /** Only jobs of its allowed environments can use it. */
+  locked?: boolean;
 }
 
 export interface ConstructedInventory extends CommonInventory {

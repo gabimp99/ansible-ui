@@ -21,8 +21,10 @@ import { useVerbosityString } from '../../../common/useVerbosityString';
 import { InstanceGroup } from '../../../interfaces/InstanceGroup';
 import { ConstructedInventory, Inventory } from '../../../interfaces/Inventory';
 import { InventorySource } from '../../../interfaces/InventorySource';
+import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { useInventoryFormDetailLabels } from '../InventoryForm';
+import { getEnvironmentLabel } from '../components/InventoryLockInputs';
 import { LabelHelp } from '../components/LabelHelp';
 import { INVENTORYURLPATHS } from '../constants';
 import { useInventoryTypes } from '../hooks/useInventoryTypes';
@@ -63,6 +65,11 @@ export function InventoryDetailsInner(props: Readonly<{ inventory: InventoryWith
       : ''
   );
 
+  const { results: allowedEnvironments, error: allowedEnvironmentsError } =
+    useAwxGetAllPages<ProjectEnvironment>(
+      inventory.locked ? awxAPI`/inventories/${inventory.id.toString()}/allowed_environments/` : ''
+    );
+
   const inventorySourceData = inventory.source;
 
   const inventoryFormDetailLables = useInventoryFormDetailLabels();
@@ -77,6 +84,9 @@ export function InventoryDetailsInner(props: Readonly<{ inventory: InventoryWith
 
   if (inputInventoriesError) {
     return <AwxError error={inputInventoriesError} />;
+  }
+  if (allowedEnvironmentsError) {
+    return <AwxError error={allowedEnvironmentsError} />;
   }
 
   return (
@@ -230,6 +240,39 @@ export function InventoryDetailsInner(props: Readonly<{ inventory: InventoryWith
         )}
       </PageDetail>
       <PageDetail
+        label={t('Allowed environments')}
+        helpText={t(
+          'This inventory is locked, so only jobs of these project environments can run on it. You may not have access to see all of them.'
+        )}
+        isEmpty={!inventory.locked}
+      >
+        {allowedEnvironments?.length ? (
+          <LabelGroup>
+            {allowedEnvironments.map((environment) => (
+              <Label
+                isClickable
+                color="blue"
+                key={environment.id}
+                render={({ content, className }) => (
+                  <Link
+                    className={className}
+                    to={getPageUrl(AwxRoute.ProjectEnvironments, {
+                      params: { id: environment.project },
+                    })}
+                  >
+                    {content}
+                  </Link>
+                )}
+              >
+                {getEnvironmentLabel(environment)}
+              </Label>
+            ))}
+          </LabelGroup>
+        ) : (
+          t('None')
+        )}
+      </PageDetail>
+      <PageDetail
         label={t`Labels`}
         isEmpty={inventory.summary_fields.labels.results.length === 0}
         helpText={inventoryFormDetailLables.labels}
@@ -264,12 +307,19 @@ export function InventoryDetailsInner(props: Readonly<{ inventory: InventoryWith
       />
       <PageDetail
         label={t('Enabled options')}
-        isEmpty={!inventory.prevent_instance_group_fallback}
-        helpText={inventoryFormDetailLables.prevent_instance_group_fallback}
+        isEmpty={!inventory.prevent_instance_group_fallback && !inventory.locked}
+        helpText={
+          inventory.prevent_instance_group_fallback
+            ? inventoryFormDetailLables.prevent_instance_group_fallback
+            : undefined
+        }
       >
         <Content component={ContentVariants.ul}>
           {inventory.prevent_instance_group_fallback && (
             <Content component={ContentVariants.li}>{t`Prevent instance group fallback`}</Content>
+          )}
+          {inventory.locked && (
+            <Content component={ContentVariants.li}>{t('Lock the inventory')}</Content>
           )}
         </Content>
       </PageDetail>
