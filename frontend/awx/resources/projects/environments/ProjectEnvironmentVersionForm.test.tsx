@@ -182,6 +182,16 @@ describe('PromoteProjectEnvironment', { timeout: 30000 }, () => {
     );
   });
 
+  it('should tell that nothing is deployed', async () => {
+    server.use(
+      http.get(awxAPI`/project_environments/1/deployments/`, () =>
+        HttpResponse.json({ count: 0, results: [] })
+      )
+    );
+    renderForm('/environments/1/promote');
+    expect(await screen.findByText('Nothing is deployed in this environment yet')).toBeVisible();
+  });
+
   it('should show the error of the API', async () => {
     server.use(
       http.post(awxAPI`/project_environments/3/versions/`, () =>

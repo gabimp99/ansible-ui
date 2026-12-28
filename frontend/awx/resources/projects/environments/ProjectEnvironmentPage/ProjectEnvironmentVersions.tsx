@@ -12,11 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { awxAPI } from '../../../../common/api/awx-utils';
 import { useAwxView } from '../../../../common/useAwxView';
-import { useAwxWebSocketSubscription } from '../../../../common/useAwxWebSocket';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { ProjectEnvironmentVersion } from '../../../../interfaces/ProjectEnvironmentVersion';
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { useProjectEnvironmentVersionActions } from '../hooks/useProjectEnvironmentVersionActions';
+import { useRefreshOnProjectUpdate } from '../hooks/useRefreshOnProjectUpdate';
 import { formatVersion } from '../projectEnvironmentUtils';
 
 /** The history of the versions of an environment, and the one that waits for approval. */
@@ -39,18 +39,7 @@ export function ProjectEnvironmentVersions() {
     void refreshEnvironment();
   }, [refresh, refreshEnvironment]);
 
-  // The commit of a version is known when a project update finishes
-  const handleWebSocketMessage = useCallback(
-    (message: unknown) => {
-      const { type, project_id } = (message ?? {}) as { type?: string; project_id?: number };
-      if (type === 'project_update' && project_id === environment?.project) refreshAll();
-    },
-    [environment?.project, refreshAll]
-  );
-  useAwxWebSocketSubscription(
-    { control: ['limit_reached_1'], jobs: ['status_changed'] },
-    handleWebSocketMessage
-  );
+  useRefreshOnProjectUpdate(environment?.project, refresh); // the page refreshes the environment
   const confirmationColumns = useMemo(
     () => tableColumns.filter((column) => ['version', 'description'].includes(column.id ?? '')),
     [tableColumns]

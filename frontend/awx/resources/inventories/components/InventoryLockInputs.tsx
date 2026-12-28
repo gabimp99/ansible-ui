@@ -71,6 +71,7 @@ export function InventoryLockInputs() {
           tableColumns={tableColumns}
           toolbarFilters={toolbarFilters}
           compareOptionValues={(a: ProjectEnvironment, b: ProjectEnvironment) => a.id === b.id}
+          hasRepeatedNames
           formatLabel={getEnvironmentLabel}
           formatSelectedLabel={getEnvironmentLabel}
         />

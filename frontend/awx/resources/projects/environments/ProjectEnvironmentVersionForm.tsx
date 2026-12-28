@@ -29,6 +29,7 @@ import {
 } from '../../../interfaces/ProjectEnvironmentVersion';
 import { AwxRoute } from '../../../main/AwxRoutes';
 import { useProjectEnvironmentBreadcrumbs } from './hooks/useProjectEnvironmentBreadcrumbs';
+import { useRefreshVersionNotifications } from './hooks/useRefreshVersionNotifications';
 import { formatEnvironmentVersion, formatVersion } from './projectEnvironmentUtils';
 
 type VersionPayload = {
@@ -44,6 +45,7 @@ function useChangeVersion() {
   const pageNavigate = usePageNavigate();
   const alertToaster = usePageAlertToaster();
   const postRequest = usePostRequest<VersionPayload, ProjectEnvironmentVersion>();
+  const refreshNotifications = useRefreshVersionNotifications();
   return async (environmentId: number, payload: VersionPayload) => {
     const version = await postRequest(
       awxAPI`/project_environments/${environmentId.toString()}/versions/`,
@@ -54,6 +56,7 @@ function useChangeVersion() {
       const sourceError = fieldErrors.find(({ name }) => name === 'source_environment');
       throw sourceError ? new Error(String(sourceError.message)) : error;
     });
+    refreshNotifications();
     const names = {
       environment: version.summary_fields.environment.name,
       version: formatVersion(version),
@@ -207,7 +210,11 @@ function PromoteInputs(props: {
         labelHelp={t(
           'Commits that the last successful job of each job template used. Newer commits of the branch are not promoted until they are deployed here.'
         )}
-        placeholderText={t('Select version')}
+        placeholderText={
+          deployments.length
+            ? t('Select version')
+            : t('Nothing is deployed in this environment yet')
+        }
         options={versionOptions}
         isRequired
       />

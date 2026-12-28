@@ -11,6 +11,8 @@ import {
   getInitialExtraVars,
   getInitialProjectEnvironment,
   getInitialScmBranch,
+  mergeExtraVars,
+  usesProjectEnvironment,
 } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../../resources/templates/JobTemplateFormHelpers';
 import { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
@@ -31,7 +33,8 @@ import { Survey } from '../../../interfaces/Survey';
  * - **`credentials`**: Merges template defaults with schedule-specific credentials by type
  * - **`instance_groups`**: Uses schedule-specific instance groups, ignoring defaults
  * - **`labels`**: Uses schedule-specific labels, ignoring defaults
- * - **`extra_vars`**: Extracts schedule extra_data, filtering out survey variables when survey is provided
+ * - **`extra_vars`**: Extracts schedule extra_data, filtering out survey variables when survey is provided.
+ *   If there is a project environment, they are added to the ones that it provides
  * - **`scm_branch`**: Ignores the default if there is a project environment, which has its own branch
  * - **All other fields**: Uses value as-is from the prioritization logic
  *
@@ -84,6 +87,10 @@ export function useGetSchedulePromptValues() {
           isValueDefined(schedule[scheduleKey]);
         const scheduleSummaryFieldIsDefined = (scheduleKey: keyof Schedule['summary_fields']) =>
           isValueDefined(schedule.summary_fields[scheduleKey]);
+        const projectEnvironment = getInitialProjectEnvironment(
+          config,
+          schedule.summary_fields.project_environment
+        );
         const entries = Object.entries(config.defaults);
         entries.forEach(([key, defaultValue]) => {
           if (
@@ -97,15 +104,17 @@ export function useGetSchedulePromptValues() {
           ) {
             values[key] = schedule[key as keyof Schedule];
           } else if (key === 'extra_vars') {
-            values[key] = extractScheduleExtraVars(schedule.extra_data, surveySpec);
+            const extraVars = extractScheduleExtraVars(schedule.extra_data, surveySpec);
+            // The inherited ones are not saved again, see omitInheritedExtraVars
+            values[key] = usesProjectEnvironment(config, {
+              project_environment: projectEnvironment,
+            })
+              ? mergeExtraVars(config.defaults.extra_vars, extraVars)
+              : extraVars;
           } else {
             values[key] = defaultValue;
           }
         });
-        const projectEnvironment = getInitialProjectEnvironment(
-          config,
-          schedule.summary_fields.project_environment
-        );
         values.project_environment = projectEnvironment;
         values.scm_branch =
           schedule.scm_branch ||

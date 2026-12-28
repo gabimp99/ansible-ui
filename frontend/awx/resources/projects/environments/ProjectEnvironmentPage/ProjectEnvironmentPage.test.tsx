@@ -1,11 +1,13 @@
 import { PageDialogProvider } from '@ansible/ansible-ui-framework';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { awxAPI } from '../../../../common/api/awx-utils';
+import { useAwxWebSocketSubscription } from '../../../../common/useAwxWebSocket';
+import { useAwxNotifications } from '../../../../main/AwxMasthead';
 import { ProjectEnvironmentDeployments } from './ProjectEnvironmentDeployments';
 import { ProjectEnvironmentDetails } from './ProjectEnvironmentDetails';
 import { ProjectEnvironmentPage } from './ProjectEnvironmentPage';
@@ -140,6 +142,23 @@ describe('ProjectEnvironmentPage', () => {
     }
   });
 
+  it('should refresh the details when an update of the project finishes', async () => {
+    let status = 'pending';
+    server.use(
+      http.get(awxAPI`/project_environments/1/`, () =>
+        HttpResponse.json({ ...environment, status })
+      )
+    );
+    renderPage('details');
+    expect(await screen.findByText('Pending')).toBeInTheDocument();
+    status = 'successful';
+    const send = (message: object) =>
+      act(() => vi.mocked(useAwxWebSocketSubscription).mock.lastCall?.[1](message));
+    send({ type: 'project_update', project_id: 8 });
+    send({ type: 'project_update', project_id: 7 });
+    expect(await screen.findByText('Success')).toBeInTheDocument();
+  });
+
   it('should show an error if the environment is not accessible', async () => {
     server.use(
       http.get(awxAPI`/project_environments/1/`, () =>
@@ -183,7 +202,13 @@ describe('ProjectEnvironmentPage', () => {
 
   it('should approve the version that another person requested', async () => {
     const approved: string[] = [];
+    let notificationRequests = 0;
     server.use(
+      http.get(awxAPI`/workflow_approvals/`, () => HttpResponse.json({ count: 0, results: [] })),
+      http.get(awxAPI`/project_environment_versions/`, () => {
+        notificationRequests += 1;
+        return HttpResponse.json({ count: 0, results: [] });
+      }),
       versions(version(22, pending, true), version(21, { is_current: true })),
       http.post(awxAPI`/project_environment_versions/22/approve/`, ({ request }) => {
         approved.push(new URL(request.url).pathname);
@@ -191,7 +216,9 @@ describe('ProjectEnvironmentPage', () => {
       })
     );
     const user = userEvent.setup();
+    renderHook(() => useAwxNotifications(), { wrapper: MemoryRouter });
     renderPage('versions');
+    await vi.waitFor(() => expect(notificationRequests).toBe(1));
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('v1.3 (bbbbbbbb)');
@@ -199,6 +226,8 @@ describe('ProjectEnvironmentPage', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /Yes, I confirm/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Approve version' }));
     await vi.waitFor(() => expect(approved).toHaveLength(1));
+    // The masthead does not wait for the next poll
+    await vi.waitFor(() => expect(notificationRequests).toBe(2));
   });
 
   it('should not let users approve their own version', async () => {

@@ -15,6 +15,7 @@ import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../../main/AwxRoutes';
 import { useProjectEnvironmentActions } from '../hooks/useProjectEnvironmentActions';
 import { useProjectEnvironmentBreadcrumbs } from '../hooks/useProjectEnvironmentBreadcrumbs';
+import { useRefreshOnProjectUpdate } from '../hooks/useRefreshOnProjectUpdate';
 
 export function ProjectEnvironmentPage() {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function ProjectEnvironmentPage() {
     error,
     refresh,
   } = useGetItem<ProjectEnvironment>(awxAPI`/project_environments/`, params.id);
+  useRefreshOnProjectUpdate(environment?.project, refresh);
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(
     { project: environment?.summary_fields.project },
     { label: environment?.name }

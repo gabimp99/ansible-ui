@@ -236,6 +236,51 @@ describe('PageFormMultiSelectAwxResource', () => {
     expect(await screen.findByText('Project C')).toBeInTheDocument();
   });
 
+  it('loads all of the resources that have the same name', async () => {
+    const all = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      name: 'Production',
+      description: `Project ${index + 1}`,
+    }));
+    server.use(
+      http.get(
+        ({ request }) => request.url.includes('/api/v2/projects/'),
+        ({ request }) => {
+          const { searchParams } = new URL(request.url);
+          const page = Number(searchParams.get('page') ?? 1);
+          // Same as the API, where nothing is greater than the last name
+          const results = searchParams.has('name__gt') ? [] : all;
+          return HttpResponse.json({
+            count: results.length,
+            results: results.slice((page - 1) * 10, page * 10),
+          });
+        }
+      )
+    );
+    const user = userEvent.setup();
+    render(
+      <TestWrapper>
+        <PageFormMultiSelectAwxResource<MockResource>
+          name="projects"
+          label="Projects"
+          url="/api/v2/projects/"
+          tableColumns={[{ header: 'Name', cell: (resource) => resource.name }]}
+          placeholder="Select projects"
+          queryPlaceholder="Loading..."
+          queryErrorText="Error loading"
+          hasRepeatedNames
+        />
+      </TestWrapper>
+    );
+    await user.click(await screen.findByTestId('projects'));
+    expect(await screen.findByText('Project 10')).toBeInTheDocument();
+    expect(screen.queryByText('Project 11')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Project 12')).toBeInTheDocument();
+    expect(screen.getByText('Project 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
   it('returns no options when the resource request fails or the page is empty', async () => {
     server.use(
       http.get(

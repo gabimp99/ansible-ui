@@ -15,6 +15,7 @@ import { useAwxBulkConfirmation } from '../../../../common/useAwxBulkConfirmatio
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { ProjectEnvironmentVersion } from '../../../../interfaces/ProjectEnvironmentVersion';
 import { formatEnvironmentVersion, formatVersion } from '../projectEnvironmentUtils';
+import { useRefreshVersionNotifications } from './useRefreshVersionNotifications';
 
 export function useProjectEnvironmentVersionActions(
   environment: ProjectEnvironment | undefined,
@@ -24,6 +25,7 @@ export function useProjectEnvironmentVersionActions(
   const { t } = useTranslation();
   const confirm = useAwxBulkConfirmation<ProjectEnvironmentVersion>();
   const postRequest = usePostRequest<{ rollback_to?: number }>();
+  const refreshNotifications = useRefreshVersionNotifications();
 
   return useMemo<IPageAction<ProjectEnvironmentVersion>[]>(() => {
     const ask = (
@@ -41,7 +43,10 @@ export function useProjectEnvironmentVersionActions(
         isDanger: texts.isDanger,
         confirmationColumns,
         actionColumns: confirmationColumns.slice(0, 1),
-        onComplete,
+        onComplete: () => {
+          onComplete();
+          refreshNotifications();
+        },
         actionFn,
       });
     const act = (action: 'approve' | 'deny' | 'cancel') => (version: ProjectEnvironmentVersion) =>
@@ -160,5 +165,5 @@ export function useProjectEnvironmentVersionActions(
           ),
       },
     ];
-  }, [confirm, confirmationColumns, environment, onComplete, postRequest, t]);
+  }, [confirm, confirmationColumns, environment, onComplete, postRequest, refreshNotifications, t]);
 }

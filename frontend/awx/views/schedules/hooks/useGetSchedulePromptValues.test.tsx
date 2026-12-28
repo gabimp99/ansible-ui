@@ -4,6 +4,8 @@ import { useGetSchedulePromptValues } from './useGetSchedulePromptValues';
 import { Credential } from '../../../interfaces/Credential';
 import { InstanceGroup } from '../../../interfaces/InstanceGroup';
 import { Label } from '../../../interfaces/Label';
+import { yamlToJson } from '@ansible/ansible-ui-framework/utils/codeEditorUtils';
+import { omitInheritedExtraVars } from '../../../resources/projects/environments/projectEnvironmentUtils';
 import * as Data from '@ansible/common-ui/crud/Data';
 import { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
 import { Survey, Spec } from '../../../interfaces/Survey';
@@ -710,6 +712,20 @@ describe('useGetSchedulePromptValues', () => {
       const saved = await getPromptValues({}, { project_environment: staging });
       expect(saved.project_environment).toEqual(staging);
       expect((await getPromptValues({})).project_environment).toEqual(production);
+    });
+
+    it('should show the variables of the environment and not save them again', async () => {
+      const inherited = '{"replicas": 5, "region": "eu"}';
+      const config = {
+        ...testConfig,
+        defaults: { ...testConfig.defaults, extra_vars: inherited },
+      };
+      mockRequestGet.mockResolvedValue({ ...schedule, extra_data: { replicas: 9, own: 'x' } });
+      const { result } = renderHook(() => useGetSchedulePromptValues());
+      const values = await result.current(config, [], [], []);
+      const parse = (vars: string) => JSON.parse(yamlToJson(vars)) as unknown;
+      expect(parse(values.extra_vars)).toEqual({ replicas: 9, region: 'eu', own: 'x' });
+      expect(parse(omitInheritedExtraVars(values, config))).toEqual({ replicas: 9, own: 'x' });
     });
 
     it('should only fill in the branch if the schedule overrides the one of the environment', async () => {

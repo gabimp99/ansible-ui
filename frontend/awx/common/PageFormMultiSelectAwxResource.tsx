@@ -44,6 +44,8 @@ export function PageFormMultiSelectAwxResource<
   formatSelectedLabel?: (item: Resource) => string;
   disableClearChips?: boolean;
   disableClearSelection?: boolean;
+  /** Set it if several resources can have the same name, so that loading more does not skip them. */
+  hasRepeatedNames?: boolean;
 }) {
   const { formatLabel = undefined, formatSelectedLabel } = props;
   const id = useID(props);
@@ -57,7 +59,7 @@ export function PageFormMultiSelectAwxResource<
         urlSearchParams.delete('page_size');
         urlSearchParams.set('page_size', '10');
         urlSearchParams.delete('order_by');
-        urlSearchParams.set('order_by', 'name');
+        urlSearchParams.set('order_by', props.hasRepeatedNames ? 'name,id' : 'name');
         if (props.queryParams) {
           for (const [key, value] of Object.entries(props.queryParams)) {
             if (Array.isArray(value)) {
@@ -69,21 +71,25 @@ export function PageFormMultiSelectAwxResource<
             }
           }
         }
-        if (options.next) urlSearchParams.set('name__gt', options.next.toString());
+        const page = props.hasRepeatedNames ? Number(options.next ?? 1) : 1;
+        if (props.hasRepeatedNames) urlSearchParams.set('page', page.toString());
+        else if (options.next) urlSearchParams.set('name__gt', options.next.toString());
         if (options.search) urlSearchParams.set('name__icontains', options.search);
         const response = await requestGet<AwxItemsResponse<Resource>>(
           baseUrl + '?' + decodeURIComponent(urlSearchParams.toString()),
           options.signal
         );
         return {
-          remaining: response.count - response.results.length,
+          remaining: response.count - (page - 1) * 10 - response.results.length,
           options:
             response.results?.map((resource) => ({
               value: resource as PathValue<FormData, Name>,
               description: resource.description,
               label: formatLabel ? formatLabel(resource) : resource.name,
             })) ?? [],
-          next: response.results[response.results.length - 1]?.name,
+          next: props.hasRepeatedNames
+            ? page + 1
+            : response.results[response.results.length - 1]?.name,
         };
       } catch (error) {
         return {
@@ -93,7 +99,7 @@ export function PageFormMultiSelectAwxResource<
         };
       }
     },
-    [props.url, props.queryParams, formatLabel]
+    [props.url, props.queryParams, props.hasRepeatedNames, formatLabel]
   );
 
   const [_, setDialog] = usePageDialog();
