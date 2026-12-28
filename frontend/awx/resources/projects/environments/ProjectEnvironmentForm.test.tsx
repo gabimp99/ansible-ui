@@ -296,6 +296,31 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
     expect(screen.getByRole('checkbox', { name: /Require approval/ })).toBeChecked();
   });
 
+  it('should only do what is missing after an error', async () => {
+    const requests: unknown[] = [];
+    server.use(
+      http.post(awxAPI`/project_environments/1/credentials/`, async ({ request }) => {
+        requests.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.patch(awxAPI`/project_environments/1/`, () => {
+        requests.push('environment');
+        return requests.length > 2
+          ? HttpResponse.json({ id: 1 })
+          : HttpResponse.json({ name: ['Not valid.'] }, { status: 400 });
+      })
+    );
+    const user = userEvent.setup();
+    renderEdit();
+    await user.click(await screen.findByRole('button', { name: /Close Production SSH/ }));
+    await user.click(screen.getByRole('button', { name: 'Save environment' }));
+    expect(await screen.findByText('Not valid.')).toBeVisible();
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), '2');
+    await user.click(screen.getByRole('button', { name: 'Save environment' }));
+    await waitFor(() => expect(pageNavigate).toHaveBeenCalled());
+    expect(requests).toEqual([{ id: 11, disassociate: true }, 'environment', 'environment']);
+  });
+
   it('should warn if a resource was deleted, and detach the removed credentials', async () => {
     const requests: unknown[] = [];
     server.use(

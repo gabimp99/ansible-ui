@@ -232,13 +232,16 @@ export function EditInventory() {
     promises.push(
       submitInstanceGroups(updatedInventory, instanceGroups ?? [], originalInstanceGroups ?? [])
     );
-    promises.push(
-      submitAllowedEnvironments(
-        updatedInventory,
-        allowedEnvironments ?? [],
-        allowedEnvironmentsResults ?? []
-      )
-    );
+    // The form only has them while the inventory is locked, and unlocking it keeps the list
+    if (editedInventory.locked) {
+      promises.push(
+        submitAllowedEnvironments(
+          updatedInventory,
+          allowedEnvironments ?? [],
+          allowedEnvironmentsResults ?? []
+        )
+      );
+    }
 
     if (
       params.inventory_type === 'inventory' ||

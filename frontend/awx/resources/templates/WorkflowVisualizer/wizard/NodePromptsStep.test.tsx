@@ -141,6 +141,33 @@ describe('NodePromptsStep', () => {
     expect(screen.queryByTestId('mock-inventory-select') !== null).toBe(!locked);
   });
 
+  it('should only say that the branch is fixed if the inventory can be changed', () => {
+    render(
+      <TestWrapper
+        defaultValues={{
+          resource: {
+            ...baseTemplate,
+            project: 5,
+            ask_inventory_on_launch: true,
+            ask_scm_branch_on_launch: true,
+          } as JobTemplate,
+          launch_config: createLaunchConfig({
+            ask_project_environment_on_launch: true,
+            ask_inventory_on_launch: true,
+            ask_scm_branch_on_launch: false,
+            defaults: {
+              project_environment: { id: 2, name: 'Production', scm_branch: 'v1' },
+              inventory: { id: 8, name: 'Production servers' },
+            } as unknown as LaunchConfiguration['defaults'],
+          }),
+        }}
+      />
+    );
+    expect(screen.getByText(/only be used with its own branch/)).toBeInTheDocument();
+    expect(screen.queryByText(/inventory and branch can not be changed/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('mock-inventory-select')).toBeInTheDocument();
+  });
+
   it('should return null when launch_config is missing', () => {
     const { container } = render(
       <TestWrapper

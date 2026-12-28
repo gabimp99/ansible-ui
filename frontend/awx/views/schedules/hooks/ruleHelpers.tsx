@@ -2,7 +2,10 @@ import { parseVariableField } from '@ansible/ansible-ui-framework/utils/codeEdit
 import { useTranslation } from 'react-i18next';
 import { Frequency, Options, RRule } from 'rrule';
 import { LaunchConfiguration } from '../../../interfaces/LaunchConfiguration';
-import { isInventoryInherited } from '../../../resources/projects/environments/projectEnvironmentUtils';
+import {
+  isInventoryInherited,
+  usesProjectEnvironment,
+} from '../../../resources/projects/environments/projectEnvironmentUtils';
 import { stringifyTags } from '../../../resources/templates/JobTemplateFormHelpers';
 import { PromptFormValues } from '../../../resources/templates/WorkflowVisualizer/types';
 
@@ -156,7 +159,7 @@ export function mungePromptData(
 
     if (launchConfig.ask_scm_branch_on_launch) {
       result.scm_branch = prompt.scm_branch ?? '';
-    } else if (prompt.project_environment?.id) {
+    } else if (usesProjectEnvironment(launchConfig, prompt)) {
       result.scm_branch = ''; // the environment could be locked, and then a saved branch is not valid
     }
 

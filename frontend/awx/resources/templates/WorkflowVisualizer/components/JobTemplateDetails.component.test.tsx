@@ -124,10 +124,10 @@ const mockNodeData: GraphNodeData = {
   survey_data: undefined as never,
 };
 
-function renderComponent(nodeData = mockNodeData) {
+function renderComponent(nodeData = mockNodeData, fields: Partial<JobTemplate> = {}) {
   return render(
     <MemoryRouter>
-      <JobTemplateDetails template={mockTemplate} node={nodeData} />
+      <JobTemplateDetails template={{ ...mockTemplate, ...fields }} node={nodeData} />
     </MemoryRouter>
   );
 }
@@ -192,6 +192,32 @@ describe('JobTemplateDetails', () => {
   it('should render variables section', () => {
     renderComponent();
     expect(screen.getByText('Variables')).toBeInTheDocument();
+  });
+
+  it('should render the variables of the environment instead of the ones of the template', () => {
+    vi.mocked(useGet).mockImplementation(((url?: string) => ({
+      data: url?.includes('/launch/')
+        ? { defaults: { extra_vars: '{"my_var": "from environment"}' } }
+        : undefined,
+      error: undefined,
+      refresh: vi.fn(),
+      isLoading: false,
+    })) as unknown as typeof useGet);
+    renderComponent(
+      {
+        ...mockNodeData,
+        launch_data: undefined as never,
+        resource: {
+          ...mockNodeData.resource,
+          summary_fields: {
+            ...mockNodeData.resource.summary_fields,
+            project_environment: { id: 2, name: 'Production', scm_branch: 'v1' },
+          },
+        },
+      },
+      { ask_project_environment_on_launch: true }
+    );
+    expect(screen.getByText(/my_var: from environment/)).toBeInTheDocument();
   });
 
   it('should render credentials when useGet returns credential data', () => {

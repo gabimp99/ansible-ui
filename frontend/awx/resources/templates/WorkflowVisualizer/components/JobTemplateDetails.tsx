@@ -190,7 +190,8 @@ function useAggregateJobTemplateDetails({
     promptValues?.extra_vars,
     template.ask_variables_on_launch,
     nodeValues?.extra_data,
-    template.extra_vars,
+    // They already include the ones of the template
+    environmentDefaults?.extra_vars ?? template.extra_vars,
     isTemplateChanged
   );
 

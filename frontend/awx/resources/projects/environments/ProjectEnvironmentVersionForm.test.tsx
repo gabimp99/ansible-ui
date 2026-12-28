@@ -143,6 +143,24 @@ describe('PromoteProjectEnvironment', { timeout: 30000 }, () => {
     expect(addAlert).toHaveBeenCalledWith(expect.objectContaining({ variant: 'info' }));
   });
 
+  it.each([
+    [['Environment Production already has a version.'], /already has a version/],
+    [{ source_environment: ['It already uses this version.'] }, /already uses this version/],
+  ])('should show the errors that are not about an input: %j', async (error, text) => {
+    server.use(
+      http.post(awxAPI`/project_environments/2/versions/`, () =>
+        HttpResponse.json(error, { status: 400 })
+      )
+    );
+    const user = userEvent.setup();
+    renderForm('/environments/1/promote');
+    await user.click(await screen.findByRole('button', { name: /Select environment/ }));
+    await user.click(await screen.findByRole('option', { name: /Production/ }));
+    await user.click(screen.getByRole('button', { name: 'Promote' }));
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(pageNavigate).not.toHaveBeenCalled();
+  });
+
   it('should promote what another job template deployed', async () => {
     server.use(saveVersion(3, 'QA', 'applied'));
     const user = userEvent.setup();

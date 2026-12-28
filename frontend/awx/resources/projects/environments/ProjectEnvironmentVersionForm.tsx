@@ -20,6 +20,7 @@ import { useParams } from 'react-router-dom';
 import { AwxError } from '../../../common/AwxError';
 import { AwxItemsResponse } from '../../../common/AwxItemsResponse';
 import { AwxPageForm } from '../../../common/AwxPageForm';
+import { awxErrorAdapter } from '../../../common/adapters/awxErrorAdapter';
 import { awxAPI } from '../../../common/api/awx-utils';
 import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import {
@@ -47,7 +48,12 @@ function useChangeVersion() {
     const version = await postRequest(
       awxAPI`/project_environments/${environmentId.toString()}/versions/`,
       payload
-    );
+    ).catch((error: unknown) => {
+      // The form does not have an input that could show it
+      const { fieldErrors } = awxErrorAdapter(error);
+      const sourceError = fieldErrors.find(({ name }) => name === 'source_environment');
+      throw sourceError ? new Error(String(sourceError.message)) : error;
+    });
     const names = {
       environment: version.summary_fields.environment.name,
       version: formatVersion(version),

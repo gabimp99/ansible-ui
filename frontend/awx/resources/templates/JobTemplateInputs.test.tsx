@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useFormContext, UseFormReturn } from 'react-hook-form';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { JobTemplateForm } from '../../interfaces/JobTemplateForm';
@@ -76,6 +76,36 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
 }
 
 describe('JobTemplateInputs', () => {
+  it('should remove the environment each time that the project changes', async () => {
+    server.use(
+      http.options('*', () => HttpResponse.json({ actions: {} })),
+      http.get('*', ({ request }) => {
+        const { pathname } = new URL(request.url);
+        if (pathname.endsWith('/playbooks/')) return HttpResponse.json([]);
+        return HttpResponse.json(
+          /projects\/\d+\/?$/.test(pathname) ? mockProject : { count: 0, results: [] }
+        );
+      })
+    );
+    let form: UseFormReturn<JobTemplateForm> | undefined;
+    const FormCapture = () => {
+      form = useFormContext<JobTemplateForm>();
+      return null;
+    };
+    render(
+      <TestWrapper>
+        <FormCapture />
+        <JobTemplateInputs jobtemplate={{ project: 1 } as JobTemplateForm} />
+      </TestWrapper>
+    );
+    act(() => form?.setValue('project_environment', 5));
+    act(() => form?.setValue('project', 2));
+    await waitFor(() => expect(form?.getValues('project_environment')).toBeNull());
+    act(() => form?.setValue('project_environment', 6)); // of the project 2
+    act(() => form?.setValue('project', 1));
+    await waitFor(() => expect(form?.getValues('project_environment')).toBeNull());
+  });
+
   beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
   afterAll(() => server.close());
   afterEach(() => server.resetHandlers());

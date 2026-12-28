@@ -12,7 +12,12 @@ export const awxErrorAdapter = (error: unknown): ErrorOutput => {
   if (isRequestError(error) && typeof error.json === 'object' && error.json !== null) {
     const data = error.json;
 
-    if ('detail' in data) {
+    if (Array.isArray(data)) {
+      // Errors that are not about a field, such as ["The environment has changed"]
+      data.forEach((message) => {
+        if (typeof message === 'string') genericErrors.push({ message });
+      });
+    } else if ('detail' in data) {
       if (Array.isArray(data.detail)) {
         genericErrors.push({ message: data.detail[0] as string });
       } else {

@@ -82,7 +82,7 @@ export function ProjectEnvironmentAssignTeams() {
       label: t('Select roles to apply'),
       inputs: (
         <PlatformSelectRolesStep
-          contentType="awx.environment"
+          contentType="awx.projectenvironment"
           fieldNameForPreviousStep="teams"
           descriptionForRoleSelection={t('Choose roles to apply to {{environmentName}}.', {
             environmentName: environment.name,

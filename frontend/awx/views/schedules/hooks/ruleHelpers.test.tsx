@@ -162,6 +162,19 @@ describe('mungePromptData', () => {
     });
   });
 
+  it('should remove the saved branch if the default environment does not accept it', () => {
+    const launchConfig = {
+      ask_project_environment_on_launch: true,
+      ask_scm_branch_on_launch: false,
+      defaults: { project_environment: { id: 4, name: 'prod' } },
+    } as LaunchConfiguration;
+    const prompt = { project_environment: { id: null } } as unknown as PromptFormValues;
+    expect(mungePromptData(prompt, launchConfig)).toEqual({
+      project_environment: null,
+      scm_branch: '',
+    });
+  });
+
   it('should not include fields when launchConfig flags are false', () => {
     const prompt = {
       limit: 'web',

@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, test, vi, beforeEach } from 'vitest';
 import { RESOURCE_TYPE, START_NODE_ID } from '../constants';
 import { EdgeStatus, type GraphNode, type GraphNodeData } from '../types';
+import { buildEffectivePrompt } from '../wizard/buildEffectivePrompt';
 
 const mockPostFn = vi.fn().mockResolvedValue({ id: 100 });
 const mockPatchFn = vi.fn().mockResolvedValue({ id: 42 });
@@ -561,6 +562,47 @@ describe('useSaveVisualizer', () => {
     );
     expect(disassociateCalls.length).toBeGreaterThan(0);
   });
+
+  test.each([
+    { locked: false, expected: { project_environment: 2, inventory: null, scm_branch: null } },
+    { locked: true, expected: { project_environment: 2, inventory: null, scm_branch: null } },
+    { locked: false, inventory: 30, expected: { project_environment: 2, inventory: 30 } },
+  ])(
+    'should remove what the previous environment left after selecting another: %j',
+    async ({ locked, inventory = 20, expected }) => {
+      const { effectivePrompt } = buildEffectivePrompt({
+        originalTemplateId: 1,
+        newResourceId: 1,
+        prompt: {
+          project_environment: { id: 2 },
+          inventory: { id: inventory },
+          scm_branch: '',
+          credentials: [],
+          labels: [],
+          instance_groups: [],
+        },
+        launchConfig: {
+          ask_project_environment_on_launch: true,
+          ask_inventory_on_launch: !locked,
+          ask_scm_branch_on_launch: !locked,
+          defaults: { credentials: [], inventory: { id: 20, name: 'Production' }, scm_branch: '' },
+        },
+        nodeOriginalResources: { labels: [], instance_groups: [], credentials: [] },
+        resourceOrganization: 1,
+        resourceNode: { project_environment: 1, scm_branch: 'old' },
+      } as unknown as Parameters<typeof buildEffectivePrompt>[0]);
+      mockGraphNodes = [
+        makeGraphNode({
+          nodeData: { launch_data: effectivePrompt } as unknown as Partial<GraphNodeData>,
+        }),
+      ];
+      const { result } = renderHook(() => useSaveVisualizer('123'));
+      await result.current();
+      expect(mockPatchFn.mock.calls.map((call: unknown[]) => call[1])).toContainEqual(
+        expect.objectContaining(expected)
+      );
+    }
+  );
 
   test('should call clearStaleNodeFields for edited nodes with template change', async () => {
     const editedNode = makeGraphNode({

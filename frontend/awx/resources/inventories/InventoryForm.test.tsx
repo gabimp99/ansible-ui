@@ -73,7 +73,8 @@ vi.mock('../../common/PageFormMultiSelectAwxResource', async () => {
       name: string;
       id?: string;
     }) {
-      const { field } = useController({ name });
+      // Same as the real input
+      const { field } = useController({ name, shouldUnregister: true });
       return (
         <button
           data-testid={id ?? name}
@@ -3438,6 +3439,17 @@ describe('Locked inventories', () => {
     expect(screen.getByTestId('allowed-environments')).toBeInTheDocument();
     await userEvent.click(lock);
     expect(screen.queryByTestId('allowed-environments')).not.toBeInTheDocument();
+  });
+
+  it('should keep the environments after unlocking it', async () => {
+    const requests = setup();
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lock the inventory/ }));
+    await userEvent.click(screen.getByRole('button', { name: /save inventory/i }));
+    await waitFor(() => expect(mockPageNavigate).toHaveBeenCalled());
+    expect(requests.find(({ path }) => path.endsWith('/inventories/1/'))?.body).toMatchObject({
+      locked: false,
+    });
+    expect(requests.filter(({ path }) => path.endsWith('/allowed_environments/'))).toEqual([]);
   });
 
   it('should attach and detach the environments that changed', async () => {

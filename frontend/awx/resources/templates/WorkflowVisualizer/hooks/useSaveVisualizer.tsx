@@ -9,6 +9,7 @@ import { AwxItemsResponse } from '../../../../common/AwxItemsResponse';
 import { awxAPI } from '../../../../common/api/awx-utils';
 import { useAwxGetAllPages } from '../../../../common/useAwxGetAllPages';
 import { getAddedAndRemoved } from '../../../../common/util/getAddedAndRemoved';
+import { clearInheritedPrompts } from './clearInheritedPrompts';
 import { clearStaleNodeFields } from './clearStaleNodeFields';
 import { getAddedAndRemovedCredentials } from './getAddedAndRemovedCredentials';
 import { InstanceGroup } from '../../../../interfaces/InstanceGroup';
@@ -379,6 +380,7 @@ export function useSaveVisualizer(templateId: string) {
             });
           }
 
+          clearInheritedPrompts(updatedNodePayload, launch_data);
           if (launch_data?.original?.isTemplateChange) {
             clearStaleNodeFields(updatedNodePayload);
           }

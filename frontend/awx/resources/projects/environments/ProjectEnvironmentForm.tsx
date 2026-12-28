@@ -204,20 +204,40 @@ function getPayload(values: ProjectEnvironmentFields) {
   };
 }
 
-/** Attaches and detaches the credentials that changed. */
+/**
+ * Attaches and detaches the credentials that changed. If something fails and the form is submitted
+ * again, it only does what is missing.
+ */
 function useUpdateCredentials() {
   const postRequest = usePostRequest<{ id: number; disassociate?: boolean }>();
+  const attached = useRef<{ id: number }[]>(undefined);
   return async (
     environmentId: string,
     oldCredentials: { id: number }[],
     newCredentials: { id: number }[]
   ) => {
     const url = awxAPI`/project_environments/${environmentId}/credentials/`;
-    const { added, removed } = getAddedAndRemoved(oldCredentials, newCredentials);
+    attached.current ??= oldCredentials;
+    const { added, removed } = getAddedAndRemoved(attached.current, newCredentials);
+    const detach = async ({ id }: { id: number }) => {
+      await postRequest(url, { id, disassociate: true });
+      attached.current = attached.current?.filter((credential) => credential.id !== id);
+    };
+    const attach = async ({ id }: { id: number }) => {
+      await postRequest(url, { id });
+      attached.current = [...(attached.current ?? []), { id }];
+    };
     // Only one of each type is allowed, so the old ones have to be removed first
-    await Promise.all(removed.map(({ id }) => postRequest(url, { id, disassociate: true })));
-    await Promise.all(added.map(({ id }) => postRequest(url, { id })));
+    await waitForAll(removed.map(detach));
+    await waitForAll(added.map(attach));
   };
+}
+
+/** Same as Promise.all, but if one fails it waits for the others, so that their result is known. */
+async function waitForAll(promises: Promise<void>[]) {
+  const results = await Promise.allSettled(promises);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 function ProjectEnvironmentInputs({ environment }: { readonly environment?: ProjectEnvironment }) {

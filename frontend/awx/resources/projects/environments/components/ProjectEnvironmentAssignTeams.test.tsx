@@ -119,6 +119,8 @@ describe('ProjectEnvironmentAssignTeams', () => {
     });
 
     const rolesStep = awxPageWizardCapture.steps.find((step) => step.id === 'platformRoles');
+    // Same type as in the assignments, or else the step does not find any role
+    expect(rolesStep).toHaveProperty('inputs.props.contentType', 'awx.projectenvironment');
     expect(() => {
       if (!rolesStep || !('validate' in rolesStep) || !rolesStep.validate) {
         throw new Error('expected roles step');

@@ -145,7 +145,8 @@ export async function getSavedLaunchConfig(
   return getJobTemplateLaunchConfig(templateId);
 }
 
-function usesProjectEnvironment(
+/** Tells if the job of a schedule or workflow node will use an environment. */
+export function usesProjectEnvironment(
   launchConfig: LaunchConfiguration | null | undefined,
   prompt: PromptedEnvironment
 ): boolean {

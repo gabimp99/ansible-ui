@@ -12,7 +12,7 @@ import { PageFormSection } from '@ansible/ansible-ui-framework/PageForm/Utils/Pa
 import { requestGet } from '@ansible/common-ui/crud/Data';
 import { useGetItem } from '@ansible/common-ui/crud/useGet';
 import { FormSection } from '@patternfly/react-core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { PageFormCredentialSelect } from '../../access/credentials/components/PageFormCredentialSelect';
@@ -105,21 +105,29 @@ export function JobTemplateInputs(props: Readonly<{ jobtemplate?: JobTemplateFor
     }
   }, [projectIdParam, inventoryIdParam, setValue, jobtemplate]);
 
+  // The project that the selected environment belongs to
+  const environmentProjectId = useRef(savedProjectId);
   useEffect(() => {
+    let isCurrent = true;
     async function handleFetchPlaybooks() {
       if (projectId) {
-        const project = await requestGet<Project>(awxAPI`/projects/${projectId.toString()}`);
-        setOrganization(project.organization ?? undefined);
-        setAllowOverride(project.allow_override ?? false);
         // An environment belongs to one project, so it can not be kept when the project changes
-        if (projectId !== savedProjectId) {
+        if (projectId !== environmentProjectId.current) {
+          environmentProjectId.current = projectId;
           setValue('project_environment', null);
         }
+        const project = await requestGet<Project>(awxAPI`/projects/${projectId.toString()}`);
+        if (!isCurrent) return;
+        setOrganization(project.organization ?? undefined);
+        setAllowOverride(project.allow_override ?? false);
         setHasEnvironments(supportsProjectEnvironments(project.scm_type));
       }
     }
     void handleFetchPlaybooks();
-  }, [projectId, savedProjectId, setValue]);
+    return () => {
+      isCurrent = false;
+    };
+  }, [projectId, setValue]);
 
   return (
     <>

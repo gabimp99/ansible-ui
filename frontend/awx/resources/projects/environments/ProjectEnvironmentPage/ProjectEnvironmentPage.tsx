@@ -30,9 +30,10 @@ export function ProjectEnvironmentPage() {
     { label: environment?.name }
   );
   const projectParams = { id: environment?.project };
-  const actions = useProjectEnvironmentActions(() =>
-    pageNavigate(AwxRoute.ProjectEnvironments, { params: projectParams })
-  );
+  const actions = useProjectEnvironmentActions((deleted) => {
+    // It is empty if the environment could not be deleted, for example because it is in use
+    if (deleted.length > 0) pageNavigate(AwxRoute.ProjectEnvironments, { params: projectParams });
+  });
 
   if (error) return <AwxError error={error} handleRefresh={refresh} />;
   if (!environment) return <LoadingPage breadcrumbs tabs />;

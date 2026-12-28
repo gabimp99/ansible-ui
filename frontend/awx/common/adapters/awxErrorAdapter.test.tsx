@@ -59,6 +59,14 @@ describe('awxErrorAdapter', () => {
     expect(result.fieldErrors).toEqual([{ name: 'name', message: '42' }]);
   });
 
+  it('should deal with a list as generic errors', () => {
+    const error = new RequestError('Error', undefined, 400, {}, ['The environment has changed.']);
+    expect(awxErrorAdapter(error)).toEqual({
+      genericErrors: [{ message: 'The environment has changed.' }],
+      fieldErrors: [],
+    });
+  });
+
   it('should deal with __all__ errors as generic errors', () => {
     const error = new RequestError('Validation failed', undefined, 400, {}, { __all__: ['Error'] });
     const result = awxErrorAdapter(error);

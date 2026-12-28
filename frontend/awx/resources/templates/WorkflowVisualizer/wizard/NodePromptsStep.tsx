@@ -63,11 +63,12 @@ export function NodePromptsStep({
     return null;
   }
 
-  // The API does not ask for them if the environment is locked
+  // The API does not ask for them if the environment is locked. If its versions need approval, then
+  // it still asks for the inventory.
   const isLocked =
-    isEnvironmentUsed &&
-    ((template.ask_inventory_on_launch && !config.ask_inventory_on_launch) ||
-      (template.ask_scm_branch_on_launch && !config.ask_scm_branch_on_launch));
+    isEnvironmentUsed && template.ask_inventory_on_launch && !config.ask_inventory_on_launch;
+  const isBranchLocked =
+    isEnvironmentUsed && template.ask_scm_branch_on_launch && !config.ask_scm_branch_on_launch;
 
   return (
     <PromptsGrid isVertical singleColumn>
@@ -118,6 +119,13 @@ export function NodePromptsStep({
         >
           {t('Its inventory and branch can not be changed here.')}
         </Alert>
+      )}
+      {isBranchLocked && !isLocked && (
+        <Alert
+          variant="info"
+          isInline
+          title={t('This environment can only be used with its own branch.')}
+        />
       )}
       <ConditionalField isHidden={!config.ask_inventory_on_launch}>
         <PageFormInventorySelect<WizardFormValues> name="prompt.inventory.id" isRequired />
