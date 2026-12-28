@@ -118,65 +118,50 @@ export function ScheduleSelectStep(props: {
           scheduleType === 'job_template'
             ? awxAPI`/job_templates/${urlId?.toString()}/`
             : awxAPI`/workflow_job_templates/${urlId.toString()}/`;
-        const resource = await requestGet<ScheduleResources>(endPoint);
-        let launchConfig = await requestGet<LaunchConfiguration>(`${endPoint}launch/`);
-        if (schedule_id && launchConfig.ask_project_environment_on_launch) {
-          // The default values depend on the environment that is saved in the schedule
-          const schedule = await requestGet<Schedule>(awxAPI`/schedules/${schedule_id}/`);
-          const environmentId = schedule.summary_fields.project_environment?.id;
-          if (environmentId) {
-            launchConfig = await getSavedLaunchConfig(urlId, environmentId);
-          }
-        }
-        let credentials: Credential[] = [];
-        let instanceGroups: InstanceGroup[] = [];
-        let scheduleLabels: Label[] = [];
-        let surveySpec: Survey | undefined;
+        const [resource, schedule] = await Promise.all([
+          requestGet<ScheduleResources>(endPoint),
+          schedule_id ? requestGet<Schedule>(awxAPI`/schedules/${schedule_id}/`) : undefined,
+        ]);
+        // The default values depend on the environment that is saved in the schedule
+        const environmentId = schedule?.summary_fields?.project_environment?.id;
+        const launchConfig =
+          scheduleType === 'job_template'
+            ? await getSavedLaunchConfig(urlId, environmentId)
+            : await requestGet<LaunchConfiguration>(`${endPoint}launch/`);
+        const getSaved = async <T,>(isAsked: boolean, name: string): Promise<T[]> => {
+          if (!schedule_id || !isAsked) return [];
+          const url = `${awxAPI`/schedules/${schedule_id}/`}${name}/`;
+          return (await requestGet<AwxItemsResponse<T>>(url)).results;
+        };
+        const [credentials, instanceGroups, scheduleLabels, surveySpec] = await Promise.all([
+          getSaved<Credential>(launchConfig.ask_credential_on_launch, 'credentials'),
+          getSaved<InstanceGroup>(launchConfig.ask_instance_groups_on_launch, 'instance_groups'),
+          getSaved<Label>(launchConfig.ask_labels_on_launch, 'labels'),
+          schedule && launchConfig.survey_enabled
+            ? requestGet<Survey>(`${endPoint}survey_spec/`)
+            : undefined,
+        ]);
         const surveyAnswers: { [key: string]: string | number | string[] } = {};
-        if (schedule_id) {
-          if (launchConfig.ask_credential_on_launch) {
-            const response = await requestGet<AwxItemsResponse<Credential>>(
-              awxAPI`/schedules/${schedule_id}/credentials/`
-            );
-            credentials = response.results;
-          }
-          if (launchConfig.ask_instance_groups_on_launch) {
-            const igs = await requestGet<AwxItemsResponse<InstanceGroup>>(
-              awxAPI`/schedules/${schedule_id}/instance_groups/`
-            );
-            instanceGroups = igs.results;
-          }
-          if (launchConfig.ask_labels_on_launch) {
-            const labels = await requestGet<AwxItemsResponse<Label>>(
-              awxAPI`/schedules/${schedule_id}/labels/`
-            );
-            scheduleLabels = labels.results;
-          }
-          if (launchConfig.survey_enabled) {
-            surveySpec = await requestGet<Survey>(`${endPoint}survey_spec/`);
-            // Fetch the schedule to get extra_data with survey answers
-            const scheduleData = await requestGet<Schedule>(awxAPI`/schedules/${schedule_id}/`);
-            // Extract survey answers from extra_data
-            if (surveySpec?.spec && scheduleData.extra_data) {
-              surveySpec.spec.forEach((spec) => {
-                const value = scheduleData.extra_data[spec.variable];
-                if (
-                  value !== undefined &&
-                  value !== null &&
-                  (typeof value === 'string' || typeof value === 'number' || Array.isArray(value))
-                ) {
-                  surveyAnswers[spec.variable] = value as string | number | string[];
-                }
-              });
+        // Extract survey answers from extra_data
+        if (surveySpec?.spec && schedule?.extra_data) {
+          surveySpec.spec.forEach((spec) => {
+            const value = schedule.extra_data[spec.variable];
+            if (
+              value !== undefined &&
+              value !== null &&
+              (typeof value === 'string' || typeof value === 'number' || Array.isArray(value))
+            ) {
+              surveyAnswers[spec.variable] = value as string | number | string[];
             }
-          }
+          });
         }
         const promptValues: PromptFormValues = await getSchedulePromptValues(
           launchConfig,
           credentials,
           instanceGroups,
           scheduleLabels,
-          surveySpec
+          surveySpec,
+          schedule
         );
         // Single setStepData call that handles all updates
         setStepData((prev) => ({

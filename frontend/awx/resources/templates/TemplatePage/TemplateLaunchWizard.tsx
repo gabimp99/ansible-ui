@@ -33,6 +33,7 @@ import {
   getInitialExtraVars,
   getInitialProjectEnvironment,
   getInitialScmBranch,
+  omitInheritedExtraVars,
 } from '../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../JobTemplateFormHelpers';
 import { PromptFormValues } from '../WorkflowVisualizer/types';
@@ -145,6 +146,9 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
 
           payload[key] = value;
         };
+        // The job gets the ones of the environment anyway
+        const extraVars =
+          prompt?.extra_vars && omitInheritedExtraVars(prompt, launch_config ?? config);
         if (prompt !== undefined) {
           setValue(
             'credentials',
@@ -154,7 +158,7 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
           setValue('diff_mode', prompt.diff_mode);
           prompt?.execution_environment &&
             setValue('execution_environment', prompt.execution_environment.id);
-          setValue('extra_vars', prompt?.extra_vars);
+          setValue('extra_vars', extraVars);
           setValue('forks', prompt?.forks);
           setValue(
             'instance_groups',
@@ -177,18 +181,14 @@ export function LaunchTemplate({ jobType }: { jobType: string }) {
         }
 
         if (config.survey_enabled && jobType === 'job_templates') {
-          const extraVarsObj = prompt?.extra_vars
-            ? (JSON.parse(yamlToJson(prompt?.extra_vars)) as object)
-            : {};
+          const extraVarsObj = extraVars ? (JSON.parse(yamlToJson(extraVars)) as object) : {};
           setValue('extra_vars', {
             ...extraVarsObj,
             ...survey,
           });
         }
         if (config.survey_enabled && jobType === 'workflow_job_templates') {
-          const extraVarsObj = prompt?.extra_vars
-            ? (JSON.parse(yamlToJson(prompt?.extra_vars)) as object)
-            : {};
+          const extraVarsObj = extraVars ? (JSON.parse(yamlToJson(extraVars)) as object) : {};
 
           payload = {
             ...payload,
@@ -351,7 +351,7 @@ export function LaunchWizard({
     {
       id: 'review',
       label: t('Review'),
-      element: <TemplateLaunchReviewStep template={template} />,
+      element: <TemplateLaunchReviewStep template={template} config={config} />,
     },
   ];
 

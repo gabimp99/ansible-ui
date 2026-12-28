@@ -685,6 +685,70 @@ describe('TemplateLaunchWizard', () => {
       }
     );
 
+    it.each([
+      { survey_enabled: false, ask_limit_on_launch: true, expected: '' },
+      { survey_enabled: true, ask_limit_on_launch: true, expected: {} },
+      { survey_enabled: false, ask_limit_on_launch: false, expected: undefined },
+    ])(
+      'should show the inventory of the environment and not send its variables (survey: $survey_enabled, prompts: $ask_limit_on_launch)',
+      { timeout: 30000 },
+      async ({ survey_enabled, ask_limit_on_launch, expected }) => {
+        let payload: Record<string, unknown> | undefined;
+        const project_environment = { id: 5, name: 'Staging', scm_branch: 'develop' };
+        server.use(
+          http.get(awxAPI`/job_templates/1/`, () =>
+            HttpResponse.json({
+              ...mockTemplate,
+              project_environment: 5,
+              summary_fields: {
+                ...mockTemplate.summary_fields,
+                project_environment,
+                inventory: { id: 1, name: 'Test servers' },
+              },
+            })
+          ),
+          http.get(awxAPI`/inventories/8/`, () => HttpResponse.json({}, { status: 403 })),
+          http.get(awxAPI`/job_templates/1/survey_spec/`, () => HttpResponse.json({ spec: [] })),
+          http.get(awxAPI`/job_templates/1/launch/`, () =>
+            HttpResponse.json(
+              makeConfig({
+                survey_enabled,
+                ask_limit_on_launch,
+                defaults: {
+                  ...baseDefaults,
+                  inventory: { id: 8, name: 'Staging servers' },
+                  extra_vars: '{"replicas": 5}',
+                  project_environment,
+                },
+              })
+            )
+          ),
+          http.post(awxAPI`/job_templates/1/launch/`, async ({ request }) => {
+            payload = (await request.json()) as Record<string, unknown>;
+            return HttpResponse.json({ id: 100, type: 'job' });
+          })
+        );
+        const user = userEvent.setup();
+        render(
+          <MemoryRouter initialEntries={['/job-templates/1/launch']}>
+            <Routes>
+              <Route
+                path="/job-templates/:id/launch"
+                element={<LaunchTemplate jobType="job_templates" />}
+              />
+            </Routes>
+          </MemoryRouter>
+        );
+        if (ask_limit_on_launch) await user.click(await screen.findByTestId('Submit'));
+        if (survey_enabled) await user.click(await screen.findByTestId('Submit'));
+        expect(await screen.findByText('Staging servers')).toBeInTheDocument();
+        expect(screen.queryByText('Test servers')).not.toBeInTheDocument();
+        await user.click(await screen.findByTestId('wizard-next'));
+        await waitFor(() => expect(payload).toBeDefined());
+        expect(payload?.extra_vars).toEqual(expected);
+      }
+    );
+
     it(
       'should include labels in the launch payload when labelPayload is non-empty',
       { timeout: 15000 },

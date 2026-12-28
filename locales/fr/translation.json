@@ -3849,6 +3849,7 @@
     "The user cannot be edited due to insufficient permissions.": "L'utilisateur ne peut pas être modifié en raison de permissions insuffisantes.",
     "The username for authentication when syncing.": "The username for authentication when syncing.",
     "The username for authentication when syncing. This is not required when using a token.": "The username for authentication when syncing. This is not required when using a token.",
+    "The values of the environment are not loaded.": "The values of the environment are not loaded.",
     "The values of the environment could not be loaded. Clear the selection to try again.": "The values of the environment could not be loaded. Clear the selection to try again.",
     "The variables for the rulebook are in a JSON or YAML format. \n            The content would be equivalent to the file passed through the '--vars' flag of ansible-rulebook command.": "Les variables du rulebook sont au format JSON ou YAML. \n            Le contenu équivaudrait au fichier transmis via l'option « --vars » de la commande ansible-rulebook.",
     "The variables for the rulebook are in a JSON or YAML format. The content would be equivalent to the file passed through the '--vars' flag of ansible-rulebook command.": "Les variables du rulebook sont au format JSON ou YAML. Le contenu équivaudrait au fichier transmis via l'option « --vars » de la commande ansible-rulebook.",

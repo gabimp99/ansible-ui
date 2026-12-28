@@ -17,6 +17,7 @@ import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
 import {
   getBranchOverride,
+  getDefaultInventory,
   getEffectiveProjectEnvironmentId,
 } from '../../../projects/environments/projectEnvironmentUtils';
 import { CredentialDetail } from '../../TemplatePage/steps/TemplateLaunchReviewStep';
@@ -44,13 +45,12 @@ export function PromptReviewDetails() {
   const { t } = useTranslation();
   const getPageUrl = useGetPageUrl();
   const {
-    wizardData: { prompt, resource: template, survey },
+    wizardData: { prompt, resource: template, survey, launch_config },
   } = usePageWizard() as {
     wizardData: PromptWizardFormValues;
   };
 
   const {
-    inventory,
     credentials,
     instance_groups,
     execution_environment,
@@ -68,6 +68,9 @@ export function PromptReviewDetails() {
     verbosity,
   } = prompt || {};
 
+  const inventory = prompt?.inventory?.id
+    ? prompt.inventory
+    : getDefaultInventory(launch_config, template);
   const projectEnvironmentId =
     template?.type === 'job_template'
       ? getEffectiveProjectEnvironmentId(prompt, template)
@@ -112,19 +115,16 @@ export function PromptReviewDetails() {
           {organization?.name}
         </Link>
       </PageDetail>
-      <PageDetail
-        label={t`Inventory`}
-        isEmpty={!inventoryData?.id && !template?.summary_fields?.inventory?.id}
-      >
+      <PageDetail label={t`Inventory`} isEmpty={!inventory?.id}>
         <Link
           to={getPageUrl(AwxRoute.InventoryDetails, {
             params: {
               id: inventory?.id?.toString(),
-              inventory_type: inventoryUrlPaths[inventory?.kind ?? ''],
+              inventory_type: inventoryUrlPaths[inventoryData?.kind ?? ''],
             },
           })}
         >
-          {inventoryData?.name ?? template?.summary_fields?.inventory?.name}
+          {inventoryData?.name ?? inventory?.name}
         </Link>
       </PageDetail>
       {template.type === 'job_template' && (

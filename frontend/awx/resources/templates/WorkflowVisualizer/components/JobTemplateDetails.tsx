@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { awxAPI } from '../../../../common/api/awx-utils';
 import { AwxItemsResponse } from '../../../../common/AwxItemsResponse';
-import { CredentialLabel } from '../../../../common/CredentialLabel';
 import { useVerbosityString } from '../../../../common/useVerbosityString';
 import { Credential } from '../../../../interfaces/Credential';
 import { ExecutionEnvironment } from '../../../../interfaces/ExecutionEnvironment';
@@ -37,6 +36,7 @@ import {
   resolveScalar,
   resolveTagField,
 } from './resolveNodeFields';
+import { CredentialDetail } from '../../TemplatePage/steps/TemplateLaunchReviewStep';
 
 function useAggregateJobTemplateDetails({
   template,
@@ -476,7 +476,7 @@ function CredentialsDetail({
     >
       <LabelGroup>
         {credentials?.map((credential) => (
-          <CredentialLabel credential={credential as Credential} key={credential.id} />
+          <CredentialDetail credential={credential} key={credential.id} />
         ))}
       </LabelGroup>
     </PromptDetail>

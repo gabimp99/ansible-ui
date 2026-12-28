@@ -20,7 +20,11 @@ export function usePostAccessories() {
           >
         >
     ) => {
-      if (payload?.credentials?.length) {
+      // If the list is empty, the ones that the schedule had are removed
+      if (
+        payload?.credentials?.length ||
+        (payload?.credentials && payload.launch_config?.ask_credential_on_launch)
+      ) {
         await processCredentials(schedule.id, payload.credentials, payload.launch_config);
       }
       if (payload.instance_groups) {

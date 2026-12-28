@@ -14,7 +14,7 @@ import { useGet } from '@ansible/common-ui/crud/useGet';
 import { usePatchRequest } from '@ansible/common-ui/crud/usePatchRequest';
 import { usePostRequest } from '@ansible/common-ui/crud/usePostRequest';
 import { Alert } from '@patternfly/react-core';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -50,9 +50,9 @@ export function CreateProjectEnvironment() {
   const { id = '' } = useParams<{ id: string }>();
   const { data: project, error, refresh } = useGet<Project>(awxAPI`/projects/${id}/`);
   const postRequest = usePostRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
-  const patchRequest = usePatchRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
+  const patchRequest = usePatchRequest<Partial<ProjectEnvironmentPayload>, ProjectEnvironment>();
   const updateCredentials = useUpdateCredentials();
-  const createdId = useRef<string>(undefined);
+  const created = useRef<{ id: string; fields: ProjectEnvironmentPayload }>(undefined);
   const title = t('Create environment');
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(
     { project: { id, name: project?.name } },
@@ -63,14 +63,19 @@ export function CreateProjectEnvironment() {
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
     const { credentials, ...fields } = getPayload(values);
     // If the credentials fail, the environment already exists the next time that it is submitted
-    if (createdId.current) {
-      await patchRequest(awxAPI`/project_environments/${createdId.current}/`, fields);
+    if (created.current) {
+      await patchRequest(
+        awxAPI`/project_environments/${created.current.id}/`,
+        omitUnchanged(fields, created.current.fields)
+      );
+      created.current.fields = fields;
     } else {
       const environment = await postRequest(awxAPI`/projects/${id}/environments/`, fields);
-      createdId.current = environment.id.toString();
+      created.current = { id: environment.id.toString(), fields };
     }
-    await updateCredentials(createdId.current, [], credentials);
-    pageNavigate(AwxRoute.ProjectEnvironmentDetails, { params: { id: createdId.current } });
+    const environmentId = created.current.id;
+    await updateCredentials(environmentId, [], credentials);
+    pageNavigate(AwxRoute.ProjectEnvironmentDetails, { params: { id: environmentId } });
   };
 
   if (error) return <AwxError error={error} handleRefresh={refresh} />;
@@ -110,7 +115,10 @@ export function EditProjectEnvironment() {
     error,
     refresh,
   } = useGet<ProjectEnvironment>(awxAPI`/project_environments/${environment_id}/`);
-  const patchRequest = usePatchRequest<ProjectEnvironmentPayload, ProjectEnvironment>();
+  // The form keeps the values that it was opened with, even if someone else changes them
+  const [opened, setOpened] = useState<ProjectEnvironment>();
+  if (environment && !opened) setOpened(environment);
+  const patchRequest = usePatchRequest<Partial<ProjectEnvironmentPayload>, ProjectEnvironment>();
   const updateCredentials = useUpdateCredentials();
   const title = t('Edit {{environmentName}}', { environmentName: environment?.name ?? '' });
   const breadcrumbs = useProjectEnvironmentBreadcrumbs(
@@ -123,12 +131,11 @@ export function EditProjectEnvironment() {
   const onSubmit: PageFormSubmitHandler<ProjectEnvironmentFields> = async (values) => {
     const { credentials, ...fields } = getPayload(values);
     // Goes first, because saving the rest makes an environment with missing resources usable again
-    await updateCredentials(
-      environment_id,
-      environment?.summary_fields?.credentials ?? [],
-      credentials
+    await updateCredentials(environment_id, opened?.summary_fields?.credentials ?? [], credentials);
+    await patchRequest(
+      awxAPI`/project_environments/${environment_id}/`,
+      omitUnchanged(fields, opened)
     );
-    await patchRequest(awxAPI`/project_environments/${environment_id}/`, fields);
     goToDetails();
   };
 
@@ -202,6 +209,21 @@ function getPayload(values: ProjectEnvironmentFields) {
     credentials: values.credentials ?? [],
     missing_resources: false,
   };
+}
+
+/**
+ * Leaves out what decides which code runs and where if it was not changed in the form. Sending the
+ * old value would undo what someone else changed in the meantime, such as an approved version.
+ */
+function omitUnchanged(
+  fields: ProjectEnvironmentPayload,
+  saved: Partial<ProjectEnvironmentPayload> | undefined
+): Partial<ProjectEnvironmentPayload> {
+  const changed: Partial<ProjectEnvironmentPayload> = { ...fields };
+  for (const name of ['scm_branch', 'inventory', 'locked', 'requires_approval'] as const) {
+    if (saved && fields[name] === (saved[name] ?? null)) delete changed[name];
+  }
+  return changed;
 }
 
 /**

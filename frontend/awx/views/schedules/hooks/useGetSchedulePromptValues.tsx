@@ -58,6 +58,7 @@ export function useGetSchedulePromptValues() {
      * @param instanceGroups - Array of instance groups associated with the schedule (replaces defaults)
      * @param scheduleLabels - Array of labels associated with the schedule (replaces defaults)
      * @param surveySpec - Optional survey specification for filtering extra_vars
+     * @param savedSchedule - The schedule, if it is already known. Otherwise it is fetched
      *
      * @returns Promise that resolves to processed prompt form values ready for form consumption
      *
@@ -69,7 +70,8 @@ export function useGetSchedulePromptValues() {
       credentials: Credential[],
       instanceGroups: InstanceGroup[],
       scheduleLabels: Label[],
-      surveySpec?: Survey
+      surveySpec?: Survey,
+      savedSchedule?: Schedule
     ): Promise<PromptFormValues> => {
       const values: { [key: string]: unknown } = {};
       if (!params.schedule_id) {
@@ -82,45 +84,45 @@ export function useGetSchedulePromptValues() {
           scm_branch: getInitialScmBranch(config),
         };
       }
-      return requestGet<Schedule>(awxAPI`/schedules/${params.schedule_id}/`).then((schedule) => {
-        const scheduleValueIsDefined = (scheduleKey: keyof Schedule) =>
-          isValueDefined(schedule[scheduleKey]);
-        const scheduleSummaryFieldIsDefined = (scheduleKey: keyof Schedule['summary_fields']) =>
-          isValueDefined(schedule.summary_fields[scheduleKey]);
-        const projectEnvironment = getInitialProjectEnvironment(
-          config,
-          schedule.summary_fields.project_environment
-        );
-        const entries = Object.entries(config.defaults);
-        entries.forEach(([key, defaultValue]) => {
-          if (
-            key in schedule.summary_fields &&
-            scheduleSummaryFieldIsDefined(key as keyof Schedule['summary_fields'])
-          ) {
-            values[key] = (schedule.summary_fields as Record<string, unknown>)[key];
-          } else if (
-            Object.prototype.hasOwnProperty.call(schedule, key) &&
-            scheduleValueIsDefined(key as keyof Schedule)
-          ) {
-            values[key] = schedule[key as keyof Schedule];
-          } else if (key === 'extra_vars') {
-            const extraVars = extractScheduleExtraVars(schedule.extra_data, surveySpec);
-            // The inherited ones are not saved again, see omitInheritedExtraVars
-            values[key] = usesProjectEnvironment(config, {
-              project_environment: projectEnvironment,
-            })
-              ? mergeExtraVars(config.defaults.extra_vars, extraVars)
-              : extraVars;
-          } else {
-            values[key] = defaultValue;
-          }
-        });
-        values.project_environment = projectEnvironment;
-        values.scm_branch =
-          schedule.scm_branch ||
-          getInitialScmBranch(config, { project_environment: projectEnvironment });
-        return refinePromptValues(values, credentials, instanceGroups, scheduleLabels);
+      const schedule =
+        savedSchedule ?? (await requestGet<Schedule>(awxAPI`/schedules/${params.schedule_id}/`));
+      const scheduleValueIsDefined = (scheduleKey: keyof Schedule) =>
+        isValueDefined(schedule[scheduleKey]);
+      const scheduleSummaryFieldIsDefined = (scheduleKey: keyof Schedule['summary_fields']) =>
+        isValueDefined(schedule.summary_fields[scheduleKey]);
+      const projectEnvironment = getInitialProjectEnvironment(
+        config,
+        schedule.summary_fields.project_environment
+      );
+      const entries = Object.entries(config.defaults);
+      entries.forEach(([key, defaultValue]) => {
+        if (
+          key in schedule.summary_fields &&
+          scheduleSummaryFieldIsDefined(key as keyof Schedule['summary_fields'])
+        ) {
+          values[key] = (schedule.summary_fields as Record<string, unknown>)[key];
+        } else if (
+          Object.prototype.hasOwnProperty.call(schedule, key) &&
+          scheduleValueIsDefined(key as keyof Schedule)
+        ) {
+          values[key] = schedule[key as keyof Schedule];
+        } else if (key === 'extra_vars') {
+          const extraVars = extractScheduleExtraVars(schedule.extra_data, surveySpec);
+          // The inherited ones are not saved again, see omitInheritedExtraVars
+          values[key] = usesProjectEnvironment(config, {
+            project_environment: projectEnvironment,
+          })
+            ? mergeExtraVars(config.defaults.extra_vars, extraVars)
+            : extraVars;
+        } else {
+          values[key] = defaultValue;
+        }
       });
+      values.project_environment = projectEnvironment;
+      values.scm_branch =
+        schedule.scm_branch ||
+        getInitialScmBranch(config, { project_environment: projectEnvironment });
+      return refinePromptValues(values, credentials, instanceGroups, scheduleLabels);
     },
     [params.schedule_id]
   );

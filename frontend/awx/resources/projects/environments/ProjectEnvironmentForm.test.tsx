@@ -149,6 +149,53 @@ describe('CreateProjectEnvironment', { timeout: 30000 }, () => {
     });
   });
 
+  it('should not undo the version if the credentials failed the first time', async () => {
+    let body: unknown;
+    server.use(
+      http.get(awxAPI`/credentials/`, () =>
+        HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              id: 11,
+              name: 'Production SSH',
+              kind: 'ssh',
+              inputs: {},
+              summary_fields: { credential_type: { id: 1, name: 'Machine' } },
+            },
+          ],
+        })
+      ),
+      http.post(awxAPI`/projects/7/environments/`, () =>
+        HttpResponse.json({ id: 3 }, { status: 201 })
+      ),
+      http.post(awxAPI`/project_environments/3/credentials/`, () =>
+        HttpResponse.json({ detail: 'Not now.' }, { status: 400 })
+      ),
+      http.patch(awxAPI`/project_environments/3/`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 3 });
+      })
+    );
+    const user = userEvent.setup();
+    renderCreate();
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Staging');
+    await user.type(screen.getByRole('textbox', branchInput), 'develop');
+    await user.click(screen.getByText('Select credentials'));
+    await user.click(await screen.findByText('Production SSH | Machine'));
+    const submit = screen.getByRole('button', { name: 'Create environment' });
+    await user.click(submit);
+    expect(await screen.findByText(/Not now/)).toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toEqual({
+      name: 'Staging',
+      description: '',
+      extra_vars: '',
+      missing_resources: false,
+    });
+  });
+
   it('should require a branch', async () => {
     const onPost = vi.fn();
     server.use(
@@ -235,10 +282,7 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
       name: 'Production',
       description: 'Live',
       scm_branch: 'v1.3',
-      inventory: 8,
       extra_vars: 'replicas: 5',
-      locked: true,
-      requires_approval: false,
       missing_resources: false,
     });
   });
@@ -268,12 +312,12 @@ describe('EditProjectEnvironment', { timeout: 30000 }, () => {
     await user.type(description, 'New');
     await user.click(screen.getByRole('button', { name: 'Save environment' }));
     await waitFor(() => expect(pageNavigate).toHaveBeenCalled());
-    // The values that can not be changed are sent as they were
-    expect(body).toMatchObject({
+    // The values that were not changed are not sent, someone else could have changed them
+    expect(body).toEqual({
+      name: 'Production',
       description: 'New',
-      scm_branch: 'v1.2',
-      inventory: 8,
-      locked: true,
+      extra_vars: 'replicas: 5',
+      missing_resources: false,
     });
   });
 

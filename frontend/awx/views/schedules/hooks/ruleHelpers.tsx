@@ -122,6 +122,9 @@ export function mungePromptData(
   if (prompt.inventory?.id) {
     result.inventory = isInventoryInherited(prompt, launchConfig) ? null : prompt.inventory.id;
   }
+  if (!launchConfig?.ask_inventory_on_launch && usesProjectEnvironment(launchConfig, prompt)) {
+    result.inventory = null; // the environment could be locked, and then a saved inventory is not valid
+  }
 
   if (prompt.execution_environment?.id) {
     result.execution_environment = prompt.execution_environment.id;

@@ -123,6 +123,7 @@ describe('mungePromptData', () => {
     const launchConfig = {
       ask_project_environment_on_launch: true,
       ask_scm_branch_on_launch: true,
+      ask_inventory_on_launch: true,
       defaults: { inventory: { id: 8, name: 'prod' } },
     } as LaunchConfiguration;
     const munge = (prompt: Partial<PromptFormValues>) =>
@@ -150,19 +151,21 @@ describe('mungePromptData', () => {
       ask_inventory_on_launch: false,
       defaults: { inventory: { id: 8, name: 'prod' } },
     } as LaunchConfiguration;
-    const prompt = {
-      project_environment: { id: 4 },
-      scm_branch: 'fix',
-      inventory: { id: 8 },
-    } as PromptFormValues;
-    expect(mungePromptData(prompt, launchConfig)).toEqual({
-      project_environment: 4,
-      scm_branch: '',
-      inventory: null,
-    });
+    for (const inventory of [{ id: 8 }, { id: 9 }, null]) {
+      const prompt = {
+        project_environment: { id: 4 },
+        scm_branch: 'fix',
+        inventory,
+      } as PromptFormValues;
+      expect(mungePromptData(prompt, launchConfig)).toEqual({
+        project_environment: 4,
+        scm_branch: '',
+        inventory: null,
+      });
+    }
   });
 
-  it('should remove the saved branch if the default environment does not accept it', () => {
+  it('should remove the saved branch and inventory if the default environment does not accept them', () => {
     const launchConfig = {
       ask_project_environment_on_launch: true,
       ask_scm_branch_on_launch: false,
@@ -172,6 +175,7 @@ describe('mungePromptData', () => {
     expect(mungePromptData(prompt, launchConfig)).toEqual({
       project_environment: null,
       scm_branch: '',
+      inventory: null,
     });
   });
 

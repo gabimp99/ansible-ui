@@ -15,6 +15,8 @@ import {
   getInitialProjectEnvironment,
   getInitialScmBranch,
   getSavedLaunchConfig,
+  mergeExtraVars,
+  usesProjectEnvironment,
 } from '../../../projects/environments/projectEnvironmentUtils';
 import { parseStringToTagArray } from '../../JobTemplateFormHelpers';
 import { RESOURCE_TYPE } from '../constants';
@@ -252,6 +254,7 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
               templateDefaults?.instance_groups
             )
           : [];
+      const extraVars = prompt?.extra_vars ?? jsonToYaml(JSON.stringify(extraVarsWithoutSurvey));
       const nodePromptsValues = {
         credentials: aggregateCredentials ?? (nodeCredentials || []),
         diff_mode: resolvePromptField(
@@ -261,7 +264,10 @@ export function useGetInitialValues(): (node: GraphNode) => Promise<WizardStepSt
         ),
         execution_environment:
           prompt?.execution_environment ?? (defaults?.execution_environment || undefined),
-        extra_vars: prompt?.extra_vars ?? jsonToYaml(JSON.stringify(extraVarsWithoutSurvey)),
+        // The inherited ones are not saved again, see omitInheritedExtraVars
+        extra_vars: usesProjectEnvironment(launch, { project_environment: projectEnvironment })
+          ? mergeExtraVars(templateDefaults?.extra_vars, extraVars)
+          : extraVars,
         forks: resolvePromptField(defaults?.forks, prompt?.forks, templateDefaults?.forks ?? 0),
         instance_groups: resolveWorkflowInstanceGroups(
           prompt?.instance_groups,

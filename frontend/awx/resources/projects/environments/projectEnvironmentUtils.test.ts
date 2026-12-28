@@ -6,6 +6,7 @@ import {
   formatProjectEnvironment,
   formatVersion,
   getBranchOverride,
+  getDefaultInventory,
   getEffectiveProjectEnvironmentId,
   getInitialExtraVars,
   getInitialProjectEnvironment,
@@ -123,6 +124,17 @@ describe('isInventoryMissing', () => {
     [{ ask_project_environment_on_launch: true }, false],
   ])('should be for %s: %s', (template, expected) => {
     expect(isInventoryMissing(template)).toBe(expected);
+  });
+});
+
+describe('getDefaultInventory', () => {
+  const template = { summary_fields: { inventory: { id: 1, name: 'test' } } };
+  it('should be the one of the environment, or else the one of the template', () => {
+    const config = { defaults: { inventory: { id: 8, name: 'prod' } } } as LaunchConfiguration;
+    expect(getDefaultInventory(config, template)).toEqual({ id: 8, name: 'prod' });
+    const empty = { defaults: { inventory: {} } } as LaunchConfiguration;
+    expect(getDefaultInventory(empty, template)).toEqual({ id: 1, name: 'test' });
+    expect(getDefaultInventory(null, undefined)).toBeUndefined();
   });
 });
 

@@ -129,7 +129,7 @@ export async function getJobTemplateLaunchConfig(
 /**
  * Same as getJobTemplateLaunchConfig, for the environment that is saved in a schedule or workflow
  * node. That environment could be no longer valid, for example if the project of the template was
- * changed, and that must not prevent from editing it.
+ * changed or it does not prompt for it now, and that must not prevent from editing it.
  */
 export async function getSavedLaunchConfig(
   templateId: number | string,
@@ -137,7 +137,8 @@ export async function getSavedLaunchConfig(
 ): Promise<LaunchConfiguration> {
   if (environmentId) {
     try {
-      return await getJobTemplateLaunchConfig(templateId, environmentId);
+      const launchConfig = await getJobTemplateLaunchConfig(templateId, environmentId);
+      if (launchConfig.ask_project_environment_on_launch) return launchConfig;
     } catch (error) {
       if (!(error instanceof RequestError) || error.statusCode !== 400) throw error;
     }
@@ -173,6 +174,15 @@ export function isInventoryInherited(
     Boolean(prompt?.inventory?.id) &&
     prompt?.inventory?.id === launchConfig?.defaults?.inventory?.id
   );
+}
+
+/** The inventory that a job uses if the form does not provide one. */
+export function getDefaultInventory(
+  launchConfig: LaunchConfiguration | null | undefined,
+  template: { summary_fields?: { inventory?: { id: number; name: string } } } | undefined
+): { id: number; name: string } | undefined {
+  const inventory = launchConfig?.defaults?.inventory;
+  return inventory?.id ? inventory : template?.summary_fields?.inventory;
 }
 
 /** The variables of a schedule or workflow node without the ones that the environment provides. */

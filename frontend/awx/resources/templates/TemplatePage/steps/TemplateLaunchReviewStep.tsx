@@ -13,7 +13,10 @@ import type { Credential } from '../../../../interfaces/Credential';
 import { ExecutionEnvironment } from '../../../../interfaces/ExecutionEnvironment';
 import { Inventory } from '../../../../interfaces/Inventory';
 import type { JobTemplate } from '../../../../interfaces/JobTemplate';
-import { LaunchConfigCredential } from '../../../../interfaces/LaunchConfiguration';
+import {
+  LaunchConfigCredential,
+  LaunchConfiguration,
+} from '../../../../interfaces/LaunchConfiguration';
 import { SummaryFieldCredential } from '../../../../interfaces/summary-fields/summary-fields';
 import { Survey } from '../../../../interfaces/Survey';
 import { WorkflowJobTemplate } from '../../../../interfaces/WorkflowJobTemplate';
@@ -21,6 +24,7 @@ import { AwxRoute } from '../../../../main/AwxRoutes';
 import { ProjectEnvironmentText } from '../../../projects/environments/components/ProjectEnvironmentText';
 import {
   getBranchOverride,
+  getDefaultInventory,
   getEffectiveProjectEnvironmentId,
 } from '../../../projects/environments/projectEnvironmentUtils';
 import type { TemplateLaunch } from '../TemplateLaunchWizard';
@@ -75,23 +79,27 @@ function processSurvey(
 }
 
 export function TemplateLaunchReviewStep(
-  props: Readonly<{ template: JobTemplate | WorkflowJobTemplate }>
+  props: Readonly<{
+    template: JobTemplate | WorkflowJobTemplate;
+    /** Used if the step of the prompts is hidden, because then its values are not known. */
+    config: LaunchConfiguration;
+  }>
 ) {
-  const { template } = props;
+  const { template, config } = props;
   const { t } = useTranslation();
   const { wizardData } = usePageWizard();
   const getPageUrl = useGetPageUrl();
-  const { prompt = undefined, survey } = wizardData as TemplateLaunch;
+  const { prompt = undefined, survey, launch_config } = wizardData as TemplateLaunch;
+  const inventory = prompt?.inventory?.id
+    ? prompt.inventory
+    : getDefaultInventory(launch_config ?? config, template);
   const { data: surveyConfig } = useGet<Survey>(getSurveySpecUrl(template));
 
   const { data: ee } = useGetItem<ExecutionEnvironment>(
     awxAPI`/execution_environments/`,
     prompt?.execution_environment?.id ?? ''
   );
-  const { data: fullInventory } = useGetItem<Inventory>(
-    awxAPI`/inventories/`,
-    prompt?.inventory?.id ?? ''
-  );
+  const { data: fullInventory } = useGetItem<Inventory>(awxAPI`/inventories/`, inventory?.id ?? '');
 
   let extraVarDetails = prompt?.extra_vars ?? '{}';
   if (survey) {
@@ -123,19 +131,16 @@ export function TemplateLaunchReviewStep(
           {template.summary_fields?.organization?.name}
         </Link>
       </PageDetail>
-      <PageDetail
-        label={t`Inventory`}
-        isEmpty={!fullInventory?.id && !template?.summary_fields?.inventory?.id}
-      >
+      <PageDetail label={t`Inventory`} isEmpty={!inventory?.id}>
         <Link
           to={getPageUrl(AwxRoute.InventoryDetails, {
             params: {
-              id: fullInventory?.id,
-              inventory_type: inventoryUrlPaths[fullInventory?.kind as string],
+              id: inventory?.id,
+              inventory_type: inventoryUrlPaths[fullInventory?.kind ?? ''],
             },
           })}
         >
-          {fullInventory?.name ?? template?.summary_fields?.inventory?.name}
+          {fullInventory?.name ?? inventory?.name}
         </Link>
       </PageDetail>
       {template.type === 'job_template' && (

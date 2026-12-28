@@ -103,6 +103,9 @@ describe('ScheduleSelectStep', () => {
         defaults: {},
       });
     }),
+    http.get(awxAPI`/schedules/789/`, () =>
+      HttpResponse.json({ id: 789, extra_data: {}, summary_fields: {} })
+    ),
     http.get(awxAPI`/schedules/zoneinfo/`, () => {
       return HttpResponse.json({
         zones: ['UTC', 'America/New_York', 'Europe/London'],
@@ -606,10 +609,60 @@ describe('ScheduleSelectStep', () => {
           [],
           [],
           [],
+          undefined,
           undefined
         );
       });
     });
+
+    it.each([
+      { asks: true, launches: ['?project_environment=5'] },
+      { asks: false, launches: ['?project_environment=5', ''] }, // the saved one is not used
+    ])(
+      'should request the schedule and its launch configuration once (asks: $asks)',
+      async ({ asks, launches }) => {
+        const schedule = {
+          id: 789,
+          extra_data: { color: 'red' },
+          summary_fields: { project_environment: { id: 5, name: 'Production' } },
+        };
+        const requests: string[] = [];
+        server.use(
+          http.get(awxAPI`/job_templates/123/`, () => HttpResponse.json({ id: 123 })),
+          http.get(awxAPI`/job_templates/123/launch/`, ({ request }) => {
+            requests.push(new URL(request.url).search);
+            return HttpResponse.json({
+              ask_project_environment_on_launch: asks,
+              survey_enabled: true,
+              defaults: {},
+            });
+          }),
+          http.get(awxAPI`/job_templates/123/survey_spec/`, () =>
+            HttpResponse.json({ spec: [{ variable: 'color' }] })
+          ),
+          http.get(awxAPI`/schedules/789/`, () => {
+            requests.push('schedule');
+            return HttpResponse.json(schedule);
+          })
+        );
+        mockGetSchedulePromptValues.mockResolvedValue({});
+        render(
+          <TestWrapper
+            route="/job-templates/123/schedules/789/edit"
+            path="/job-templates/:id/schedules/:schedule_id/edit"
+            defaultValues={{ resourceId: 123, schedule_type: 'job_template' }}
+          >
+            <ScheduleSelectStep />
+          </TestWrapper>
+        );
+        await waitFor(() => expect(mockSetWizardData).toHaveBeenCalled());
+        expect(requests).toEqual(['schedule', ...launches]);
+        expect(mockGetSchedulePromptValues.mock.lastCall?.[5]).toEqual(schedule);
+        expect(mockSetStepData.mock.results.at(-1)?.value).toMatchObject({
+          survey: { survey: { color: 'red' } },
+        });
+      }
+    );
 
     it('should update step data with prompt values and launch config', async () => {
       server.use(

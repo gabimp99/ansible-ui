@@ -6,12 +6,10 @@ import { usePersistentFilters } from '@ansible/common-ui/PersistentFilters';
 import { useOptions } from '@ansible/common-ui/crud/useOptions';
 import { ButtonVariant } from '@patternfly/react-core';
 import { CubesIcon, PlusCircleIcon } from '@patternfly/react-icons';
-import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { awxAPI } from '../../../common/api/awx-utils';
 import { useAwxView } from '../../../common/useAwxView';
-import { useAwxWebSocketSubscription } from '../../../common/useAwxWebSocket';
 import { ActionsResponse, OptionsResponse } from '../../../interfaces/OptionsResponse';
 import { ProjectEnvironment } from '../../../interfaces/ProjectEnvironment';
 import { AwxRoute } from '../../../main/AwxRoutes';
@@ -19,6 +17,7 @@ import { useProjectEnvironmentActions } from './hooks/useProjectEnvironmentActio
 import { useProjectEnvironmentToolbarActions } from './hooks/useProjectEnvironmentToolbarActions';
 import { useProjectEnvironmentsColumns } from './hooks/useProjectEnvironmentsColumns';
 import { useProjectEnvironmentsFilters } from './hooks/useProjectEnvironmentsFilters';
+import { useRefreshOnProjectUpdate } from './hooks/useRefreshOnProjectUpdate';
 
 export function ProjectEnvironments() {
   const { t } = useTranslation();
@@ -31,19 +30,7 @@ export function ProjectEnvironments() {
   const view = useAwxView<ProjectEnvironment>({ url, toolbarFilters, tableColumns });
   usePersistentFilters('project-environments');
 
-  // The status of the environments changes when a project update finishes
-  const { refresh } = view;
-  const handleWebSocketMessage = useCallback(
-    (message: unknown) => {
-      const { type, project_id } = (message ?? {}) as { type?: string; project_id?: number };
-      if (type === 'project_update' && project_id?.toString() === id) void refresh();
-    },
-    [id, refresh]
-  );
-  useAwxWebSocketSubscription(
-    { control: ['limit_reached_1'], jobs: ['status_changed'] },
-    handleWebSocketMessage
-  );
+  useRefreshOnProjectUpdate(Number(id), view.refresh);
 
   const { data, isLoading: isLoadingOptions } = useOptions<OptionsResponse<ActionsResponse>>(url);
   const canCreate = Boolean(data?.actions?.['POST']);

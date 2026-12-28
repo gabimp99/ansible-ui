@@ -144,19 +144,27 @@ describe('ProjectEnvironmentPage', () => {
 
   it('should refresh the details when an update of the project finishes', async () => {
     let status = 'pending';
+    let count = 0;
     server.use(
-      http.get(awxAPI`/project_environments/1/`, () =>
-        HttpResponse.json({ ...environment, status })
-      )
+      http.get(awxAPI`/project_environments/1/`, () => {
+        count += 1;
+        return HttpResponse.json({ ...environment, status });
+      })
     );
     renderPage('details');
     expect(await screen.findByText('Pending')).toBeInTheDocument();
     status = 'successful';
     const send = (message: object) =>
       act(() => vi.mocked(useAwxWebSocketSubscription).mock.lastCall?.[1](message));
-    send({ type: 'project_update', project_id: 8 });
-    send({ type: 'project_update', project_id: 7 });
+    const before = count;
+    send({ type: 'project_update', project_id: 8, status: 'successful' });
+    send({ type: 'project_update', project_id: 7, status: 'running' });
+    send({ type: 'project_update', project_id: 7, status: 'successful' });
     expect(await screen.findByText('Success')).toBeInTheDocument();
+    expect(count).toBe(before + 1);
+    // Another callback would handle the last message again
+    const callbacks = vi.mocked(useAwxWebSocketSubscription).mock.calls.map((call) => call[1]);
+    expect(new Set(callbacks.slice(-2)).size).toBe(1);
   });
 
   it('should show an error if the environment is not accessible', async () => {

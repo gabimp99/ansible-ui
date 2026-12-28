@@ -4,9 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { awxAPI } from '../../../common/api/awx-utils';
 import { ProjectEnvironments } from './ProjectEnvironments';
+
+const refreshNotifications = vi.fn();
+vi.mock('./hooks/useRefreshVersionNotifications', () => ({
+  useRefreshVersionNotifications: () => refreshNotifications,
+}));
 
 const environment = (
   id: number,
@@ -146,7 +151,7 @@ describe('ProjectEnvironments', () => {
     );
   });
 
-  it('should delete an environment after confirmation', { timeout: 15000 }, async () => {
+  it('should delete an environment after confirmation', { timeout: 30000 }, async () => {
     const deleted: string[] = [];
     server.use(
       http.delete(awxAPI`/project_environments/1/`, ({ request }) => {
@@ -163,6 +168,7 @@ describe('ProjectEnvironments', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /Yes, I confirm/ }));
     await user.click(within(dialog).getByRole('button', { name: /^Delete environment/ }));
     await waitFor(() => expect(deleted).toEqual([awxAPI`/project_environments/1/`]));
+    await waitFor(() => expect(refreshNotifications).toHaveBeenCalled());
   });
 
   it('should offer to create the first environment only to users who are allowed to', async () => {

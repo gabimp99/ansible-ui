@@ -7,6 +7,7 @@ import { awxAPI } from '../../../../common/api/awx-utils';
 import { useAwxBulkConfirmation } from '../../../../common/useAwxBulkConfirmation';
 import { ProjectEnvironment } from '../../../../interfaces/ProjectEnvironment';
 import { useProjectEnvironmentsColumns } from './useProjectEnvironmentsColumns';
+import { useRefreshVersionNotifications } from './useRefreshVersionNotifications';
 
 export function useDeleteProjectEnvironments(
   onComplete: (environments: ProjectEnvironment[]) => void
@@ -18,6 +19,7 @@ export function useDeleteProjectEnvironments(
   });
   const nameColumn = useNameColumn<ProjectEnvironment>({ disableLinks: true, disableSort: true });
   const actionColumns = useMemo(() => [nameColumn], [nameColumn]);
+  const refreshNotifications = useRefreshVersionNotifications();
   const bulkAction = useAwxBulkConfirmation<ProjectEnvironment>();
 
   const cannotDelete = (environment: ProjectEnvironment) =>
@@ -48,7 +50,10 @@ export function useDeleteProjectEnvironments(
       isDanger: true,
       confirmationColumns,
       actionColumns,
-      onComplete,
+      onComplete: (deleted) => {
+        refreshNotifications(); // their pending versions are also deleted
+        onComplete(deleted);
+      },
       actionFn: (environment, signal) =>
         requestDelete(awxAPI`/project_environments/${environment.id.toString()}/`, signal),
     });

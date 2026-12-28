@@ -80,7 +80,8 @@ export function PageFormMultiSelectAwxResource<
           options.signal
         );
         return {
-          remaining: response.count - (page - 1) * 10 - response.results.length,
+          // It can not be negative if some were deleted in the meantime
+          remaining: Math.max(0, response.count - (page - 1) * 10 - response.results.length),
           options:
             response.results?.map((resource) => ({
               value: resource as PathValue<FormData, Name>,

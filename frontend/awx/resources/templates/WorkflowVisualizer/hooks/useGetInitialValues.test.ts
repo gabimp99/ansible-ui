@@ -1043,7 +1043,11 @@ describe('useGetInitialValues', () => {
       ask_project_environment_on_launch: true,
       ask_scm_branch_on_launch: true,
       survey_enabled: false,
-      defaults: { project_environment: { id: 1, name: 'Production' }, scm_branch: '' },
+      defaults: {
+        project_environment: { id: 1, name: 'Production' },
+        scm_branch: '',
+        extra_vars: '{"app": "shop", "replicas": 5}',
+      },
     });
     const node = {
       getId: () => '42',
@@ -1052,7 +1056,7 @@ describe('useGetInitialValues', () => {
         resource: {
           identifier: 'existing-node',
           all_parents_must_converge: false,
-          extra_data: {},
+          extra_data: { replicas: 9 },
           ...saved,
           summary_fields: {
             project_environment: environment,
@@ -1069,6 +1073,8 @@ describe('useGetInitialValues', () => {
     const { result } = renderHook(() => useGetInitialValues());
     const initialValues = await result.current(node);
     expect(initialValues.nodePromptsStep?.prompt.project_environment).toEqual(expected);
+    // Also the variables of the environment, which are not saved again
+    expect(initialValues.nodePromptsStep?.prompt.extra_vars).toBe('app: shop\nreplicas: 9\n');
   });
 
   it('should keep an explicit node prompt override instead of the job template default', async () => {

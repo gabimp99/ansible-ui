@@ -38,6 +38,17 @@ describe('usePostAccessories', () => {
     expect(mockProcessLabels).not.toHaveBeenCalled();
   });
 
+  it('removes the credentials that the schedule had if none is left', async () => {
+    const { result } = renderHook(() => usePostAccessories());
+    await result.current(schedule, { launch_config: launchConfig, credentials: [] });
+    expect(mockProcessCredentials).toHaveBeenCalledWith(42, [], launchConfig);
+
+    mockProcessCredentials.mockClear();
+    const notAsked = { ask_credential_on_launch: false } as LaunchConfiguration;
+    await result.current(schedule, { launch_config: notAsked, credentials: [] });
+    expect(mockProcessCredentials).not.toHaveBeenCalled();
+  });
+
   it('processes instance groups and labels when provided', async () => {
     const { result } = renderHook(() => usePostAccessories());
     const instance_groups = [{ id: 1, name: 'default' }] as unknown as InstanceGroup[];
